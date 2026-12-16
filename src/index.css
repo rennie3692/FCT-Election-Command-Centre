@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  :root {
+    --ecc-primary: #007A4D;
+    --ecc-deep-green: #064E3B;
+    --ecc-bg: #FFFFFF;
+    --ecc-charcoal: #11211C;
+    --ecc-muted: #4C635B;
+    --ecc-sage: #E2EAE5;
+    --ecc-surface: #FFFFFF;
+    --ecc-border: #E2EAE5;
+    --surface-page: #FFFFFF;
+    --surface-card: #FFFFFF;
+    --surface-muted: #F7FAF8;
+    --border-subtle: #E2EAE5;
+    --border-strong: #C2D4CB;
+    --text-primary: #11211C;
+    --text-secondary: #2B423B;
+    --text-muted: #4C635B;
+  }
+
+  .dark {
+    --ecc-primary: #10B981;
+    --ecc-deep-green: #065F46;
+    --ecc-bg: #0B1411;
+    --ecc-charcoal: #F0F5F2;
+    --ecc-muted: #9CB2A8;
+    --ecc-sage: #1B332A;
+    --ecc-surface: #12201B;
+    --ecc-border: #21372F;
+    --surface-page: #0B1411;
+    --surface-card: #12201B;
+    --surface-muted: #1B332A;
+    --border-subtle: #21372F;
+    --border-strong: #2E4D42;
+    --text-primary: #F0F5F2;
+    --text-secondary: #C6D8D0;
+    --text-muted: #9CB2A8;
+  }
+
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: 400;
+    line-height: 1.6;
+    background-color: var(--ecc-bg);
+    color: var(--ecc-charcoal);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.25;
+  }
+
+  /* High-contrast accessible focus rings */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--ecc-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep figures in Inter with tabular numeral alignment */
+.font-data {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Safe-area spacing for smartphone bottom navigation */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .print-break-inside-avoid {
+    break-inside: avoid;
+  }
+}

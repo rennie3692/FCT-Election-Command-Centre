@@ -1,0 +1,518 @@
+/**
+ * End-to-End Mock Election & Security Verification Script for FCT-ECC
+ * Run with: npx tsx scripts/verify-mock-election.ts
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  DEFAULT_INACTIVITY_TIMEOUT_MINUTES,
+  DEFAULT_STAFF_ENVIRONMENT,
+} from '../src/lib/appConfig';
+import {
+  calculateContestAggregate,
+  deriveElectionMode,
+  isVerifiedResult,
+  validateResultSubmission,
+} from '../src/lib/calculations';
+import { buildWatIsoTimestamp, extractWatDateAndTime } from '../src/lib/fctGeography';
+import { compileReportData } from '../src/lib/reports';
+import type {
+  AreaCouncil,
+  Candidate,
+  ContestGeographicalAssignment,
+  CurrentAcceptedResult,
+  DashboardSnapshot,
+  Election,
+  ElectoralContest,
+  OfficialDeclaration,
+  PoliticalParty,
+  RegisteredVoterStatistic,
+} from '../src/types/election';
+
+let passed = 0;
+let failed = 0;
+
+async function runTest(name: string, fn: () => void | Promise<void>) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`PASS  ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.error(`FAIL  ${name}`);
+    console.error('      ', err instanceof Error ? err.message : err);
+  }
+}
+
+// --- Fixture Data: 6 FCT Area Councils ---
+const councils: AreaCouncil[] = [
+  { id: 'ac-abaji', code: 'ABAJI', name: 'Abaji Area Council', short_name: 'Abaji', display_order: 1, is_active: true },
+  { id: 'ac-amac', code: 'AMAC', name: 'Abuja Municipal Area Council', short_name: 'AMAC', display_order: 2, is_active: true },
+  { id: 'ac-bwari', code: 'BWARI', name: 'Bwari Area Council', short_name: 'Bwari', display_order: 3, is_active: true },
+  { id: 'ac-gwag', code: 'GWAGWALADA', name: 'Gwagwalada Area Council', short_name: 'Gwagwalada', display_order: 4, is_active: true },
+  { id: 'ac-kuje', code: 'KUJE', name: 'Kuje Area Council', short_name: 'Kuje', display_order: 5, is_active: true },
+  { id: 'ac-kwali', code: 'KWALI', name: 'Kwali Area Council', short_name: 'Kwali', display_order: 6, is_active: true },
+];
+
+const parties: PoliticalParty[] = [
+  { id: 'p-1', environment: 'demo', name: 'Fictional Party Alpha', abbreviation: 'FPA', logo_url: null, color_hex: '#007A4D', ballot_order: 1, is_active: true },
+  { id: 'p-2', environment: 'demo', name: 'Fictional Party Beta', abbreviation: 'FPB', logo_url: null, color_hex: '#1D4ED8', ballot_order: 2, is_active: true },
+  { id: 'p-3', environment: 'demo', name: 'Fictional Party Gamma', abbreviation: 'FPG', logo_url: null, color_hex: '#B45309', ballot_order: 3, is_active: true },
+];
+
+const presContest: ElectoralContest = {
+  id: 'ct-pres',
+  environment: 'demo',
+  election_id: 'el-2027',
+  constituency_id: 'const-fct',
+  category: 'presidential',
+  title: '2027 Presidential Election — FCT',
+  ward_name: null,
+  election_date: '2027-02-20',
+  is_enabled: true,
+  is_optional: false,
+  display_order: 1,
+};
+
+const horAmacBwari: ElectoralContest = {
+  id: 'ct-hor-1',
+  environment: 'demo',
+  election_id: 'el-2027',
+  constituency_id: 'const-hor-1',
+  category: 'house_of_reps',
+  title: 'House of Representatives — AMAC / Bwari Federal Constituency',
+  ward_name: null,
+  election_date: '2027-02-20',
+  is_enabled: true,
+  is_optional: false,
+  display_order: 3,
+};
+
+const candidates: Candidate[] = [
+  { id: 'c-1', environment: 'demo', contest_id: 'ct-pres', party_id: 'p-1', full_name: 'Amina Yusuf', running_mate_name: 'Tunde Ade', is_eligible: true, is_active: true },
+  { id: 'c-2', environment: 'demo', contest_id: 'ct-pres', party_id: 'p-2', full_name: 'Emeka Obi', running_mate_name: 'Musa Danjuma', is_eligible: true, is_active: true },
+  { id: 'c-3', environment: 'demo', contest_id: 'ct-pres', party_id: 'p-3', full_name: 'Bola Kolawole', running_mate_name: 'Grace Ojo', is_eligible: true, is_active: true },
+  { id: 'c-hor-1', environment: 'demo', contest_id: 'ct-hor-1', party_id: 'p-1', full_name: 'Sadiq Ibrahim', running_mate_name: null, is_eligible: true, is_active: true },
+  { id: 'c-hor-2', environment: 'demo', contest_id: 'ct-hor-1', party_id: 'p-2', full_name: 'Ngozi Eze', running_mate_name: null, is_eligible: true, is_active: true },
+];
+
+const geoAssignments: ContestGeographicalAssignment[] = [
+  ...councils.map((c, idx) => ({ id: `g-pres-${idx}`, environment: 'demo' as const, contest_id: 'ct-pres', area_council_id: c.id })),
+  { id: 'g-hor-amac', environment: 'demo', contest_id: 'ct-hor-1', area_council_id: 'ac-amac' },
+  { id: 'g-hor-bwari', environment: 'demo', contest_id: 'ct-hor-1', area_council_id: 'ac-bwari' },
+];
+
+const registeredVoters: RegisteredVoterStatistic[] = [
+  { id: 'rv-1', environment: 'demo', election_id: 'el-2027', area_council_id: 'ac-abaji', registered_voters: 60000, source_note: 'Mock', updated_at: '2027-02-01T00:00:00Z' },
+  { id: 'rv-2', environment: 'demo', election_id: 'el-2027', area_council_id: 'ac-amac', registered_voters: 500000, source_note: 'Mock', updated_at: '2027-02-01T00:00:00Z' },
+  { id: 'rv-3', environment: 'demo', election_id: 'el-2027', area_council_id: 'ac-bwari', registered_voters: 200000, source_note: 'Mock', updated_at: '2027-02-01T00:00:00Z' },
+  { id: 'rv-4', environment: 'demo', election_id: 'el-2027', area_council_id: 'ac-gwag', registered_voters: 120000, source_note: 'Mock', updated_at: '2027-02-01T00:00:00Z' },
+  { id: 'rv-5', environment: 'demo', election_id: 'el-2027', area_council_id: 'ac-kuje', registered_voters: 90000, source_note: 'Mock', updated_at: '2027-02-01T00:00:00Z' },
+  { id: 'rv-6', environment: 'demo', election_id: 'el-2027', area_council_id: 'ac-kwali', registered_voters: 70000, source_note: 'Mock', updated_at: '2027-02-01T00:00:00Z' },
+];
+
+function makeResult(
+  councilId: string,
+  votes: [number, number, number],
+  rejected: number,
+  accredited: number,
+  registered: number,
+  status: CurrentAcceptedResult['reporting_status'] = 'complete',
+  verified = false
+): CurrentAcceptedResult {
+  const valid = votes[0] + votes[1] + votes[2];
+  return {
+    id: `res-${councilId}`,
+    environment: 'demo',
+    contest_id: 'ct-pres',
+    area_council_id: councilId,
+    submission_id: `sub-${councilId}`,
+    current_version: 1,
+    reporting_status: status,
+    registered_voters: registered,
+    accredited_voters: accredited,
+    valid_votes: valid,
+    rejected_ballots: rejected,
+    total_votes_cast: valid + rejected,
+    party_votes: [
+      { candidate_id: 'c-1', party_id: 'p-1', candidate_name: 'Amina Yusuf', party_abbreviation: 'FPA', party_name: 'Fictional Party Alpha', party_color: '#007A4D', party_logo_url: null, ballot_order: 1, votes: votes[0] },
+      { candidate_id: 'c-2', party_id: 'p-2', candidate_name: 'Emeka Obi', party_abbreviation: 'FPB', party_name: 'Fictional Party Beta', party_color: '#1D4ED8', party_logo_url: null, ballot_order: 2, votes: votes[1] },
+      { candidate_id: 'c-3', party_id: 'p-3', candidate_name: 'Bola Kolawole', party_abbreviation: 'FPG', party_name: 'Fictional Party Gamma', party_color: '#B45309', party_logo_url: null, ballot_order: 3, votes: votes[2] },
+    ],
+    verified_by: verified ? 'admin-1' : null,
+    verified_at: verified ? '2027-02-20T18:00:00Z' : null,
+    verified_version: verified ? 1 : null,
+    is_locked: false,
+    locked_declaration_id: null,
+    published_at: '2027-02-20T17:00:00Z',
+    updated_at: '2027-02-20T17:00:00Z',
+  };
+}
+
+async function main() {
+  console.log('=== FCT-ECC End-to-End Mock Election & Security Verification ===\n');
+
+  await runTest('1. Mock Election Aggregation across 5 reporting councils + 1 awaiting (Kwali)', () => {
+    const results = [
+      makeResult('ac-abaji', [12000, 10000, 3000], 500, 26000, 60000, 'complete', true),
+      makeResult('ac-amac', [100000, 80000, 20000], 4000, 210000, 500000, 'partial', false),
+      makeResult('ac-bwari', [45000, 40000, 15000], 2000, 105000, 200000, 'complete', true),
+      makeResult('ac-gwag', [22000, 25000, 8000], 1000, 58000, 120000, 'complete', true),
+      makeResult('ac-kuje', [18000, 15000, 7000], 800, 42000, 90000, 'disputed', false), // Disputed -> must be excluded from totals!
+    ];
+
+    const agg = calculateContestAggregate({
+      contest: presContest,
+      areaCouncils: councils,
+      contestGeoAssignments: geoAssignments,
+      parties,
+      candidates,
+      registeredVoters,
+      currentResults: results,
+      declarations: [],
+    });
+
+    // 4 non-disputed councils reported; Kuje disputed excluded; Kwali awaiting
+    assert.equal(agg.reportedCouncilCount, 4);
+    assert.equal(agg.disputedCouncilCount, 1);
+    assert.equal(agg.applicableCouncilCount, 6);
+    assert.equal(agg.totalValidVotes, 25000 + 200000 + 100000 + 55000); // 380,000
+    assert.equal(agg.totalRejectedBallots, 500 + 4000 + 2000 + 1000); // 7,500
+    assert.equal(agg.leadingCandidates[0].partyAbbreviation, 'FPA');
+    assert.equal(agg.leadingCandidates[0].votes, 179000);
+    assert.equal(agg.voteMargin, 179000 - 155000); // 24,000
+    assert.equal(agg.isTie, false);
+    assert.equal(agg.isFinalTurnout, false);
+    // Verify official ballot order preserved (1, 2, 3)
+    assert.deepEqual(
+      agg.standings.map((s) => s.ballotOrder),
+      [1, 2, 3]
+    );
+    // Verify percentages sum cleanly to 100%
+    const sumPct = agg.standings.reduce((acc, s) => acc + (s.voteSharePercent ?? 0), 0);
+    assert.ok(Math.abs(sumPct - 100) < 0.0001, `Expected 100%, got ${sumPct}`);
+  });
+
+  await runTest('2. House of Representatives Constituency Isolation (AMAC/Bwari only)', () => {
+    const agg = calculateContestAggregate({
+      contest: horAmacBwari,
+      areaCouncils: councils,
+      contestGeoAssignments: geoAssignments,
+      parties,
+      candidates,
+      registeredVoters,
+      currentResults: [],
+      declarations: [],
+    });
+    assert.equal(agg.applicableCouncilCount, 2);
+    const applicableCodes = agg.councilSummaries.filter((c) => c.isApplicable).map((c) => c.areaCouncil.code).sort();
+    assert.deepEqual(applicableCodes, ['AMAC', 'BWARI']);
+  });
+
+  await runTest('3. Tie Detection & Verification Version Check', () => {
+    const tiedRes = makeResult('ac-amac', [50000, 50000, 10000], 500, 115000, 500000, 'complete', true);
+    assert.equal(isVerifiedResult(tiedRes), true);
+    const staleVerified = { ...tiedRes, current_version: 2 };
+    assert.equal(isVerifiedResult(staleVerified), false);
+
+    const agg = calculateContestAggregate({
+      contest: presContest,
+      areaCouncils: councils,
+      contestGeoAssignments: geoAssignments,
+      parties,
+      candidates,
+      registeredVoters,
+      currentResults: [tiedRes],
+      declarations: [],
+    });
+    assert.equal(agg.isTie, true);
+    assert.equal(agg.leadingCandidates.length, 2);
+    assert.equal(agg.voteMargin, 0);
+  });
+
+  await runTest('4. Result Validation & Downward Correction Detection', () => {
+    const prev = makeResult('ac-amac', [50000, 40000, 10000], 1000, 105000, 500000);
+
+    // Valid consistent update (higher votes)
+    const ok = validateResultSubmission({
+      registeredVoters: 500000,
+      accreditedVoters: 120000,
+      manualValidVotes: 115000,
+      rejectedBallots: 1200,
+      totalVotesCast: 116200,
+      partyVotes: [
+        { candidate_id: 'c-1', votes: 60000 },
+        { candidate_id: 'c-2', votes: 43000 },
+        { candidate_id: 'c-3', votes: 12000 },
+      ],
+      previousAccepted: prev,
+    });
+    assert.equal(ok.isValid, true);
+    assert.equal(ok.isDownwardCorrection, false);
+    assert.equal(ok.discrepancies.length, 0);
+
+    // Downward correction detected
+    const downward = validateResultSubmission({
+      registeredVoters: 500000,
+      accreditedVoters: 105000,
+      manualValidVotes: 95000,
+      rejectedBallots: 1000,
+      totalVotesCast: 96000,
+      partyVotes: [
+        { candidate_id: 'c-1', votes: 45000 },
+        { candidate_id: 'c-2', votes: 40000 },
+        { candidate_id: 'c-3', votes: 10000 },
+      ],
+      previousAccepted: prev,
+    });
+    assert.equal(downward.isValid, true);
+    assert.equal(downward.isDownwardCorrection, true);
+
+    // Inconsistent math caught
+    const invalid = validateResultSubmission({
+      registeredVoters: 1000,
+      accreditedVoters: 1200, // > registered!
+      manualValidVotes: 900,
+      rejectedBallots: 100,
+      totalVotesCast: 1300, // != 900+100 and > accredited!
+      partyVotes: [{ candidate_id: 'c-1', votes: 800 }], // != 900!
+      previousAccepted: null,
+    });
+    assert.equal(invalid.isValid, false);
+    assert.ok(invalid.discrepancies.length >= 3);
+  });
+
+  await runTest('5. Nigerian Time (WAT, UTC+1) Countdown & Automatic Phase Transitions', () => {
+    const iso = buildWatIsoTimestamp('2027-01-16', '08:00');
+    assert.equal(iso, '2027-01-16T08:00:00+01:00');
+
+    const baseElection: Election = {
+      id: 'el-2027',
+      environment: 'production',
+      election_year: 2027,
+      title: '2027 FCT General Elections',
+      election_date: null,
+      live_start_at: null,
+      mode_override: 'auto',
+      is_enabled: true,
+    };
+
+    // Default confirmed schedule (16 Jan 2027 08:00 WAT) -> pre_election before polls open
+    assert.equal(
+      deriveElectionMode({ election: baseElection, contests: [presContest], declarations: [], now: new Date('2027-01-16T06:59:59Z') }),
+      'pre_election'
+    );
+    // Exactly 16 Jan 2027 08:00 WAT (07:00:00 UTC) -> automatically transitions to live
+    assert.equal(
+      deriveElectionMode({ election: baseElection, contests: [presContest], declarations: [], now: new Date('2027-01-16T07:00:00Z') }),
+      'live'
+    );
+
+    const scheduled: Election = { ...baseElection, election_date: '2027-01-16', live_start_at: iso };
+    const extracted = extractWatDateAndTime(scheduled);
+    assert.equal(extracted.date, '2027-01-16');
+    assert.equal(extracted.time, '08:00');
+
+    // 1 second before 08:00 WAT (06:59:59 UTC) -> pre_election
+    assert.equal(
+      deriveElectionMode({ election: scheduled, contests: [presContest], declarations: [], now: new Date('2027-01-16T06:59:59Z') }),
+      'pre_election'
+    );
+
+    // Exactly 08:00 WAT (07:00:00 UTC) -> automatically transitions to live
+    assert.equal(
+      deriveElectionMode({ election: scheduled, contests: [presContest], declarations: [], now: new Date('2027-01-16T07:00:00Z') }),
+      'live'
+    );
+
+    // All enabled contests officially declared -> automatically transitions to final
+    const activeDecl: OfficialDeclaration = {
+      id: 'decl-1',
+      environment: 'production',
+      contest_id: 'ct-pres',
+      area_council_id: null,
+      declared_winner_candidate_id: 'c-1',
+      declared_figures: {},
+      declaration_time: '2027-02-21T10:00:00Z',
+      source_reference: 'INEC Form EC8D',
+      declared_by: 'admin-1',
+      is_active: true,
+      reopened_by: null,
+      reopened_at: null,
+      reopen_reason: null,
+    };
+    assert.equal(
+      deriveElectionMode({ election: scheduled, contests: [presContest], declarations: [activeDecl], now: new Date('2027-02-21T12:00:00Z') }),
+      'final'
+    );
+
+    // If Super Admin reopens declaration -> reverts to live
+    assert.equal(
+      deriveElectionMode({
+        election: scheduled,
+        contests: [presContest],
+        declarations: [{ ...activeDecl, is_active: false, reopen_reason: 'Recount' }],
+        now: new Date('2027-02-21T12:00:00Z'),
+      }),
+      'live'
+    );
+  });
+
+  await runTest('6. Practice Mode Report Compilation Carries Prominent PRACTICE MODE Labels', () => {
+    const demoSnapshot: DashboardSnapshot = {
+      environment: 'demo',
+      election: null,
+      areaCouncils: councils,
+      constituencies: [],
+      contests: [presContest],
+      contestGeoAssignments: geoAssignments,
+      parties,
+      candidates,
+      registeredVoters,
+      currentResults: [makeResult('ac-amac', [10000, 8000, 2000], 200, 21000, 500000)],
+      declarations: [],
+      incidents: [],
+      activityFeed: [],
+      settings: {
+        id: 1,
+        inactivity_timeout_minutes: 30,
+        tv_rotation_interval_seconds: 15,
+        incident_categories: [],
+        public_disclaimer: 'Independent platform',
+        schema_version: '1.0.0',
+        updated_at: '2027-02-20T00:00:00Z',
+      },
+      fetchedAt: '2027-02-20T18:00:00Z',
+    };
+
+    const report = compileReportData(demoSnapshot, {
+      contestId: '',
+      constituencyId: '',
+      areaCouncilId: '',
+      partyId: '',
+      reportingStatus: '',
+      reportScope: 'public_summary',
+    });
+
+    assert.ok(report.reportTitle.startsWith('[PRACTICE MODE]'));
+    assert.ok(report.environmentLabel.includes('PRACTICE MODE'));
+    assert.ok(report.disclaimer.includes('PRACTICE MODE'));
+    assert.equal(report.summaryRows.length, 6);
+  });
+
+  await runTest('7. Security Check: Frontend Source & Production Bundle Never Expose Service-Role Secret', () => {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    const srcDir = path.resolve(process.cwd(), 'src');
+    assert.ok(fs.existsSync(distDir), 'dist directory must exist after build');
+    const walk = (dir: string): string[] => {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      return entries.flatMap((e) => {
+        const full = path.join(dir, e.name);
+        return e.isDirectory() ? walk(full) : [full];
+      });
+    };
+
+    // 1. Check all built client assets in dist/
+    const distFiles = walk(distDir).filter((f) => f.endsWith('.js') || f.endsWith('.html'));
+    for (const file of distFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      assert.ok(
+        !content.includes('SUPABASE_SERVICE_ROLE_KEY'),
+        `Found SUPABASE_SERVICE_ROLE_KEY reference in client asset ${file}`
+      );
+      assert.ok(
+        !/sb_secret_[A-Za-z0-9_-]{12,}/.test(content),
+        `Found actual sb_secret_ key token in client asset ${file}`
+      );
+      assert.ok(
+        !content.includes('"role":"service_role"'),
+        `Found service_role JWT claim in client asset ${file}`
+      );
+    }
+
+    // 2. Check all frontend source files in src/
+    const srcFiles = walk(srcDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
+    for (const file of srcFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      assert.ok(
+        !content.includes('SUPABASE_SERVICE_ROLE_KEY'),
+        `Found SUPABASE_SERVICE_ROLE_KEY in frontend source ${file}`
+      );
+      assert.ok(
+        !content.includes('service_role'),
+        `Found service_role in frontend source ${file}`
+      );
+      assert.ok(
+        !content.includes('auth.admin'),
+        `Found auth.admin call in frontend source ${file}`
+      );
+    }
+  });
+
+  await runTest('8. Live Express Backend Server Security & Route Verification (port 3000)', async () => {
+    const base = 'http://127.0.0.1:3000';
+
+    // Public route /
+    const pubRes = await fetch(`${base}/`);
+    assert.equal(pubRes.status, 200);
+    const pubHtml = await pubRes.text();
+    assert.ok(pubHtml.includes('FCT Election Command Centre'));
+    assert.ok(pubHtml.includes('family=Inter'));
+
+    // Management route /manage
+    const manageRes = await fetch(`${base}/manage`);
+    assert.equal(manageRes.status, 200);
+
+    // Bootstrap status API + automatic application URL detection
+    const statusRes = await fetch(`${base}/api/admin/bootstrap-status`);
+    assert.equal(statusRes.status, 200);
+    const statusJson = (await statusRes.json()) as {
+      serviceRoleReady: boolean;
+      needsInitialAdmin: boolean;
+      appUrl?: string;
+    };
+    assert.equal(typeof statusJson.serviceRoleReady, 'boolean');
+    assert.equal(typeof statusJson.needsInitialAdmin, 'boolean');
+    assert.ok(
+      typeof statusJson.appUrl === 'string' && /^https?:\/\/[^/\s]+$/.test(statusJson.appUrl),
+      `Expected valid auto-detected appUrl, got ${statusJson.appUrl}`
+    );
+
+    // Built-in simplified configuration defaults
+    assert.equal(DEFAULT_STAFF_ENVIRONMENT, 'demo');
+    assert.equal(DEFAULT_INACTIVITY_TIMEOUT_MINUTES, 30);
+
+    // Unauthorized staff creation must fail (401 or 503 when service role unset)
+    const unauthCreate = await fetch(`${base}/api/admin/staff/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName: 'Hacker', email: 'h@example.com', password: 'Password123', roleCode: 'super_admin' }),
+    });
+    assert.ok(unauthCreate.status === 401 || unauthCreate.status === 503, `Expected 401/503, got ${unauthCreate.status}`);
+
+    // Forged bearer token must fail (401 or 503)
+    const forgedCreate = await fetch(`${base}/api/admin/staff/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer fake.jwt.token' },
+      body: JSON.stringify({ fullName: 'Hacker', email: 'h@example.com', password: 'Password123', roleCode: 'admin' }),
+    });
+    assert.ok(forgedCreate.status === 401 || forgedCreate.status === 503, `Expected 401/503, got ${forgedCreate.status}`);
+
+    // Unauthorized password reset must fail (401 or 503)
+    const unauthReset = await fetch(`${base}/api/admin/staff/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetUserId: '00000000-0000-0000-0000-000000000000', newPassword: 'NewPassword123' }),
+    });
+    assert.ok(unauthReset.status === 401 || unauthReset.status === 503, `Expected 401/503, got ${unauthReset.status}`);
+  });
+
+  console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
+  if (failed > 0) process.exit(1);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

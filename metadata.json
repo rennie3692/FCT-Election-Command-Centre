@@ -1,0 +1,8 @@
+{
+  "name": "FCT Election Command Centre",
+  "description": "Independent real-time election monitoring platform (FCT-ECC) for the 2027 elections across the six Area Councils of the Federal Capital Territory, Nigeria.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
