@@ -24,6 +24,7 @@ import { getSupabaseClient } from '../../lib/supabase';
 import type { AppEnvironment, DashboardSnapshot } from '../../types/election';
 import { AdminElectoralConfigModules } from '../admin/AdminElectoralConfigModules';
 import { AdminGovernanceModules } from '../admin/AdminGovernanceModules';
+import { ManageCandidatesView } from './ManageCandidatesView';
 
 interface ManageSettingsViewProps {
   snapshot: DashboardSnapshot;
@@ -47,7 +48,6 @@ type SettingsSectionId =
 
 const ELECTORAL_SECTIONS = new Set<SettingsSectionId>([
   'parties',
-  'candidates',
   'voters',
   'area_councils',
   'constituencies',
@@ -154,16 +154,16 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
   const previewDate = previewIso ? new Date(previewIso) : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[#11211C]">Settings</h1>
-        <p className="mt-1 text-sm leading-relaxed text-[#4C635B]">
-          Configure the 2027 election date, political parties, candidates, and registered voter figures.
+        <h1 className="text-[18px] font-semibold tracking-tight text-[#202B26]">Settings</h1>
+        <p className="mt-0.5 text-[13px] text-[#66736D]">
+          Election schedule, political parties, candidates, and registered voter figures.
         </p>
       </div>
 
-      {/* Primary Settings Navigation (Clean buttons, zero sidebar clutter) */}
-      <div className="space-y-3 border-b border-[#E2EAE5] pb-5">
+      {/* Primary Settings Navigation */}
+      <div className="space-y-2.5 border-b border-[#E2E8E4] pb-4">
         <div className="flex flex-wrap gap-2">
           {primarySections.map((item) => {
             const Icon = item.icon;
@@ -176,17 +176,17 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
                   setNotice(null);
                   setActiveSection(item.id);
                 }}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`inline-flex min-h-[40px] items-center gap-2 rounded-md border px-3.5 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
                   active
-                    ? 'border-[#007A4D] bg-[#007A4D] text-white'
-                    : 'border-[#DCE6E1] bg-white text-[#2B423B] hover:border-[#007A4D]/50 hover:bg-[#F7FAF8]'
+                    ? 'border-[#123C2D] bg-[#123C2D] text-white'
+                    : 'border-[#E2E8E4] bg-white text-[#202B26] hover:border-[#123C2D]/50 hover:bg-[#F5F7F6]'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
                 {item.badge && item.badge > 0 ? (
                   <span
-                    className={`font-data rounded-md px-1.5 py-0.5 text-xs font-semibold ${
+                    className={`font-data rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                       active ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
                     }`}
                   >
@@ -201,7 +201,7 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
             type="button"
             onClick={() => setShowMoreTools((v) => !v)}
             aria-expanded={showMoreTools}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE6E1] bg-[#F7FAF8] px-4 py-2 text-sm font-medium text-[#4C635B] hover:text-[#11211C]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E2E8E4] bg-[#F5F7F6] px-3.5 py-2 text-[13px] font-medium text-[#66736D] hover:text-[#202B26]"
           >
             <span>More admin tools</span>
             {showMoreTools ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -221,10 +221,10 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
                     setNotice(null);
                     setActiveSection(item.id);
                   }}
-                  className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`inline-flex min-h-[38px] items-center gap-2 rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? 'border-[#064E3B] bg-[#064E3B] text-white'
-                      : 'border-[#DCE6E1] bg-white text-[#4C635B] hover:border-[#007A4D]/50 hover:text-[#11211C]'
+                      ? 'border-[#123C2D] bg-[#123C2D] text-white'
+                      : 'border-[#E2E8E4] bg-white text-[#66736D] hover:border-[#123C2D]/50 hover:text-[#202B26]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -239,10 +239,10 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
       {notice && (
         <div
           role="status"
-          className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-[13px] font-medium ${
             notice.type === 'error'
-              ? 'border-red-200 bg-red-50 text-red-900'
-              : 'border-[#007A4D]/30 bg-[#F4FAF6] text-[#064E3B]'
+              ? 'border-[#DC2626]/30 bg-red-50 text-[#DC2626]'
+              : 'border-[#247A52]/30 bg-[#F5F7F6] text-[#123C2D]'
           }`}
         >
           <span>{notice.text}</span>
@@ -250,7 +250,7 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Dismiss notice"
-            className="shrink-0 rounded-lg p-1 opacity-75 hover:opacity-100"
+            className="shrink-0 rounded p-1 opacity-75 hover:opacity-100"
           >
             <X className="h-4 w-4" />
           </button>
@@ -258,18 +258,18 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
       )}
 
       {activeSection === 'schedule' ? (
-        <div className="space-y-6">
-          <section className="rounded-2xl border border-[#DCE6E1] bg-white p-6 space-y-5">
+        <div className="space-y-5">
+          <section className="rounded-lg border border-[#E2E8E4] bg-white p-5 space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-[#11211C]">Election countdown and phase settings</h2>
-              <p className="mt-1 text-sm leading-relaxed text-[#4C635B]">
-                Set the official 2027 election date and poll opening time in Nigerian time (WAT, UTC+1). Leave the date blank if not yet officially announced.
+              <h2 className="text-[16px] font-semibold text-[#202B26]">Election countdown and phase settings</h2>
+              <p className="mt-0.5 text-[13px] text-[#66736D]">
+                Official 2027 election date and poll opening time in West Africa Time (WAT, UTC+1).
               </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label htmlFor="set-title" className="block text-sm font-medium text-[#11211C]">
+                <label htmlFor="set-title" className="block text-[12px] font-medium text-[#66736D]">
                   Public dashboard title
                 </label>
                 <input
@@ -277,12 +277,12 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
                   type="text"
                   value={electionTitle}
                   onChange={(e) => setElectionTitle(e.target.value)}
-                  className="mt-1.5 min-h-[48px] w-full rounded-xl border border-[#C2D4CB] bg-white px-4 text-base text-[#11211C]"
+                  className="mt-1 min-h-[42px] w-full rounded-md border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="set-date" className="block text-sm font-medium text-[#11211C]">
+                <label htmlFor="set-date" className="block text-[12px] font-medium text-[#66736D]">
                   Election date (2027)
                 </label>
                 <input
@@ -292,59 +292,59 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
                   max="2027-12-31"
                   value={electionDate}
                   onChange={(e) => setElectionDate(e.target.value)}
-                  className="mt-1.5 min-h-[48px] w-full rounded-xl border border-[#C2D4CB] bg-white px-4 text-base text-[#11211C]"
+                  className="mt-1 min-h-[42px] w-full rounded-md border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="set-time" className="block text-sm font-medium text-[#11211C]">
-                  Poll opening time (Nigerian time, WAT UTC+1)
+                <label htmlFor="set-time" className="block text-[12px] font-medium text-[#66736D]">
+                  Poll opening time (WAT, UTC+1)
                 </label>
                 <input
                   id="set-time"
                   type="time"
                   value={electionTimeWat}
                   onChange={(e) => setElectionTimeWat(e.target.value)}
-                  className="mt-1.5 min-h-[48px] w-full rounded-xl border border-[#C2D4CB] bg-white px-4 text-base text-[#11211C]"
+                  className="mt-1 min-h-[42px] w-full rounded-md border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="set-phase" className="block text-sm font-medium text-[#11211C]">
+                <label htmlFor="set-phase" className="block text-[12px] font-medium text-[#66736D]">
                   Election phase
                 </label>
                 <select
                   id="set-phase"
                   value={phaseMode}
                   onChange={(e) => setPhaseMode(e.target.value as 'auto' | 'pre_election' | 'live' | 'final')}
-                  className="mt-1.5 min-h-[48px] w-full rounded-xl border border-[#C2D4CB] bg-white px-4 text-base text-[#11211C]"
+                  className="mt-1 min-h-[42px] w-full rounded-md border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                 >
-                  <option value="auto">Automatic — Switch to election day mode when countdown reaches zero</option>
-                  <option value="pre_election">Pre-election mode — Show countdown and preparation status</option>
-                  <option value="live">Election day mode — Show live reporting and approved results</option>
-                  <option value="final">Final results mode — Confirm official declarations are complete</option>
+                  <option value="auto">Automatic — Switch to live reporting when countdown reaches zero</option>
+                  <option value="pre_election">Pre-election mode — Show countdown and readiness status</option>
+                  <option value="live">Live reporting mode — Show incoming approved results</option>
+                  <option value="final">Final results mode — Official declarations complete</option>
                 </select>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E2EAE5] bg-[#F7FAF8] px-4 py-3 text-sm text-[#2B423B]">
+            <div className="rounded-md border border-[#E2E8E4] bg-[#F5F7F6] px-3.5 py-2.5 text-[13px] text-[#202B26]">
               {previewDate && !Number.isNaN(previewDate.getTime()) ? (
                 <span>
                   Countdown target: <strong className="font-semibold">{formatWatDateTime(previewDate)}</strong>
                 </span>
               ) : (
                 <span>
-                  No date set — the public dashboard will display <strong className="font-semibold">“Election date to be announced.”</strong>
+                  No date set — public dashboard displays <strong className="font-semibold">“Election date to be announced.”</strong>
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 disabled={savingSchedule || !snapshot.election}
                 onClick={() => void handleSaveSchedule()}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#007A4D] px-6 text-sm font-medium text-white hover:bg-[#064E3B] disabled:opacity-50"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[#123C2D] px-5 text-[13px] font-medium text-white hover:bg-[#0D2C21] disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
                 <span>{savingSchedule ? 'Saving...' : 'Save election schedule'}</span>
@@ -358,7 +358,7 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
                     setElectionDate('');
                     setElectionTimeWat('08:00');
                   }}
-                  className="min-h-[48px] rounded-xl border border-[#C2D4CB] bg-white px-4 text-sm font-medium text-[#4C635B] hover:text-[#11211C]"
+                  className="min-h-[42px] rounded-md border border-[#E2E8E4] bg-white px-4 text-[13px] font-medium text-[#66736D] hover:text-[#202B26]"
                 >
                   Clear date
                 </button>
@@ -375,6 +375,12 @@ export const ManageSettingsView: React.FC<ManageSettingsViewProps> = ({
             hideScheduleCard
           />
         </div>
+      ) : activeSection === 'candidates' ? (
+        <ManageCandidatesView
+          snapshot={snapshot}
+          adminData={adminData}
+          onRefresh={onRefresh}
+        />
       ) : ELECTORAL_SECTIONS.has(activeSection) ? (
         <AdminElectoralConfigModules
           moduleId={activeSection}

@@ -40,6 +40,7 @@ export interface CompiledReportData {
     partyAbbr: string;
     partyName: string;
     candidateName: string;
+    runningMate: string;
     votes: number;
     voteShare: string;
   }>;
@@ -118,6 +119,7 @@ export function compileReportData(
           partyAbbr: st.partyAbbreviation,
           partyName: st.partyName,
           candidateName: st.candidateName,
+          runningMate: st.runningMateName ?? '',
           votes: cs.hasAcceptedResult ? st.votes : 0,
           voteShare: cs.hasAcceptedResult ? formatPercent(st.voteSharePercent) : 'Awaiting',
         });
@@ -282,7 +284,7 @@ export async function exportReportToPdf(data: CompiledReportData): Promise<void>
         r.areaCouncil,
         String(r.ballotOrder),
         `${r.partyAbbr} (${r.partyName})`,
-        r.candidateName,
+        r.runningMate ? `${r.candidateName} / ${r.runningMate}` : r.candidateName,
         formatVoteNumber(r.votes),
         r.voteShare,
       ]),

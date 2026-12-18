@@ -1,4 +1,5 @@
 import { getSupabaseClient } from './supabase';
+import { getOfficialPartyLogoPath } from './partyLogos';
 import {
   cachePublicSnapshot,
   listQueuedSubmissions,
@@ -11,6 +12,8 @@ import type {
   AuditLogEntry,
   BackupOfficerActivation,
   Candidate,
+  CandidateAuditEntry,
+  CandidateStatus,
   Constituency,
   ContestGeographicalAssignment,
   CorrectionRequest,
@@ -627,6 +630,7 @@ export interface AdminWorkspaceData {
   corrections: CorrectionRequest[];
   allDeclarations: OfficialDeclaration[];
   auditLogs: AuditLogEntry[];
+  candidateHistory: CandidateAuditEntry[];
   notifications: NotificationItem[];
 }
 
@@ -650,6 +654,7 @@ export async function fetchAdminWorkspaceData(
     correctionsRes,
     declarationsRes,
     auditRes,
+    candHistoryRes,
     notifRes,
   ] = await Promise.all([
     isAdmin ? supabase.from('user_profiles').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
@@ -663,6 +668,15 @@ export async function fetchAdminWorkspaceData(
     supabase.from('correction_requests').select('*').eq('environment', environment).order('created_at', { ascending: false }).limit(100),
     isAdmin ? supabase.from('official_declarations').select('*').eq('environment', environment).order('declaration_time', { ascending: false }) : Promise.resolve({ data: [] }),
     isAdmin ? supabase.from('audit_logs').select('*').eq('environment', environment).order('created_at', { ascending: false }).limit(250) : Promise.resolve({ data: [] }),
+    isAdmin
+      ? supabase
+          .from('candidate_audit_history')
+          .select('*')
+          .eq('environment', environment)
+          .order('changed_at', { ascending: false })
+          .limit(100)
+          .then((res) => (res.error ? { data: [] } : res))
+      : Promise.resolve({ data: [] }),
     supabase.from('notifications').select('*').eq('recipient_user_id', userId).order('created_at', { ascending: false }).limit(50),
   ]);
 
@@ -671,7 +685,7 @@ export async function fetchAdminWorkspaceData(
   if (submissions.length > 0) {
     const subIds = submissions.slice(0, 120).map((s) => s.id);
     const votesRes = await supabase
-      .from('result_submission_party_votes')
+      .from('submission_party_votes')
       .select('id, submission_id, candidate_id, party_id, votes')
       .in('submission_id', subIds);
     if (!votesRes.error && votesRes.data) {
@@ -692,6 +706,155 @@ export async function fetchAdminWorkspaceData(
     corrections: ((correctionsRes as { data: CorrectionRequest[] | null }).data ?? []) as CorrectionRequest[],
     allDeclarations: ((declarationsRes as { data: OfficialDeclaration[] | null }).data ?? []) as OfficialDeclaration[],
     auditLogs: ((auditRes as { data: AuditLogEntry[] | null }).data ?? []) as AuditLogEntry[],
+    candidateHistory: ((candHistoryRes as { data: CandidateAuditEntry[] | null }).data ?? []) as CandidateAuditEntry[],
     notifications: ((notifRes as { data: NotificationItem[] | null }).data ?? []) as NotificationItem[],
   };
+}
+
+export async function saveCandidateRecord(params: {
+  id?: string;
+  environment: AppEnvironment;
+  contestId: string;
+  partyId: string;
+  candidateCode?: string | null;
+  fullName: string;
+  runningMateName: string | null;
+  candidateStatus: CandidateStatus;
+  isEligible: boolean;
+  isActive: boolean;
+  sourceDocument?: string | null;
+  sourcePublicationDate?: string | null;
+  officialRemarks?: string | null;
+  changeReason: string;
+  actorUserId?: string | null;
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  const extendedPayload = {
+    environment: params.environment,
+    contest_id: params.contestId,
+    party_id: params.partyId,
+    candidate_code: params.candidateCode?.trim() || null,
+    full_name: params.fullName.trim(),
+    running_mate_name: params.runningMateName?.trim() || null,
+    candidate_status: params.candidateStatus,
+    is_eligible: params.isEligible,
+    is_active: params.isActive,
+    source_document: params.sourceDocument?.trim() || null,
+    source_publication_date: params.sourcePublicationDate || null,
+    official_remarks: params.officialRemarks?.trim() || null,
+    last_change_reason: params.changeReason.trim(),
+    updated_by: params.actorUserId ?? null,
+    updated_at: new Date().toISOString(),
+  };
+
+  const legacyPayload = {
+    environment: params.environment,
+    contest_id: params.contestId,
+    party_id: params.partyId,
+    full_name: params.fullName.trim(),
+    running_mate_name: params.runningMateName?.trim() || null,
+    is_eligible: params.isEligible,
+    is_active: params.isActive,
+    updated_at: new Date().toISOString(),
+  };
+
+  const runWrite = async (payload: Record<string, unknown>) => {
+    if (params.id) {
+      return supabase.from('candidates').update(payload).eq('id', params.id);
+    }
+    return supabase.from('candidates').insert(payload);
+  };
+
+  let { error } = await runWrite(extendedPayload);
+  // Graceful fallback if Migration 007 columns have not yet been applied to a live DB
+  if (error && /candidate_code|candidate_status|source_document|official_remarks|last_change_reason|updated_by/i.test(error.message)) {
+    const fallback = await runWrite(legacyPayload);
+    error = fallback.error;
+  }
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function uploadPartyLogoFile(params: {
+  environment: AppEnvironment;
+  partyId: string;
+  partyAbbreviation: string;
+  file: File;
+}): Promise<string> {
+  const supabase = getSupabaseClient();
+  const ext = params.file.type === 'image/png' ? 'png' : params.file.type === 'image/webp' ? 'webp' : 'jpg';
+  const safeAbbr = params.partyAbbreviation.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'party';
+  const objectPath = `${params.environment}/${safeAbbr}_${Date.now()}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('party-logos')
+    .upload(objectPath, params.file, {
+      upsert: true,
+      contentType: params.file.type,
+      cacheControl: '3600',
+    });
+
+  if (uploadError) {
+    throw new Error(
+      `Logo storage upload failed (${uploadError.message}). Ensure Migration 007 has created the "party-logos" bucket, or provide an official HTTPS logo URL.`
+    );
+  }
+
+  const { data: pubData } = supabase.storage.from('party-logos').getPublicUrl(objectPath);
+  const publicUrl = pubData.publicUrl;
+
+  const { error: dbError } = await supabase
+    .from('political_parties')
+    .update({ logo_url: publicUrl, updated_at: new Date().toISOString() })
+    .eq('id', params.partyId);
+
+  if (dbError) {
+    throw new Error(dbError.message);
+  }
+
+  return publicUrl;
+}
+
+export async function updatePartyLogoUrl(params: {
+  partyId: string;
+  logoUrl: string | null;
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase
+    .from('political_parties')
+    .update({ logo_url: params.logoUrl, updated_at: new Date().toISOString() })
+    .eq('id', params.partyId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function createPoliticalPartyRecord(params: {
+  environment: AppEnvironment;
+  abbreviation: string;
+  name: string;
+  ballotOrder: number;
+}): Promise<PoliticalParty> {
+  const supabase = getSupabaseClient();
+  const abbr = params.abbreviation.trim().toUpperCase();
+  const { data, error } = await supabase
+    .from('political_parties')
+    .insert({
+      environment: params.environment,
+      abbreviation: abbr,
+      name: params.name.trim(),
+      logo_url: getOfficialPartyLogoPath(abbr),
+      color_hex: '#334155',
+      ballot_order: params.ballotOrder,
+      is_active: true,
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || `Could not create political party ${params.abbreviation}.`);
+  }
+  return data as PoliticalParty;
 }

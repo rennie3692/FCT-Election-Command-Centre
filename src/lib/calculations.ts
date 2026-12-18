@@ -17,6 +17,10 @@ export interface CandidateStanding {
   partyId: string;
   candidateName: string;
   runningMateName: string | null;
+  candidateStatus?: string;
+  officialRemarks?: string | null;
+  sourceDocument?: string | null;
+  sourcePublicationDate?: string | null;
   partyName: string;
   partyAbbreviation: string;
   partyColor: string;
@@ -24,6 +28,21 @@ export interface CandidateStanding {
   ballotOrder: number;
   votes: number;
   voteSharePercent: number | null; // null when total valid votes == 0
+}
+
+export interface UnresolvedCandidateNotice {
+  candidateId: string;
+  partyId: string;
+  partyName: string;
+  partyAbbreviation: string;
+  partyColor: string;
+  partyLogoUrl: string | null;
+  ballotOrder: number;
+  candidateName: string;
+  candidateStatus: string;
+  officialRemarks: string | null;
+  sourceDocument: string | null;
+  sourcePublicationDate: string | null;
 }
 
 export interface CouncilResultSummary {
@@ -68,6 +87,7 @@ export interface ContestAggregate {
   turnoutPercent: number | null;
   standings: CandidateStanding[]; // ordered by official ballot_order
   standingsByVotes: CandidateStanding[]; // descending for leader / margin calculation
+  unresolvedCandidates: UnresolvedCandidateNotice[]; // e.g. INEC court-order pending (excluded from vote math)
   leadingCandidates: CandidateStanding[];
   isTie: boolean;
   voteMargin: number | null;
@@ -277,6 +297,35 @@ export function calculateContestAggregate(params: {
     .filter((item): item is { candidate: Candidate; party: PoliticalParty; ballotOrder: number } => Boolean(item.party))
     .sort((a, b) => a.ballotOrder - b.ballotOrder);
 
+  const unresolvedCandidates: UnresolvedCandidateNotice[] = candidates
+    .filter(
+      (c) =>
+        c.contest_id === contest.id &&
+        c.is_active &&
+        !c.is_eligible &&
+        c.candidate_status === 'court_order_pending'
+    )
+    .map((c): UnresolvedCandidateNotice | null => {
+      const p = partyById.get(c.party_id);
+      if (!p) return null;
+      return {
+        candidateId: c.id,
+        partyId: p.id,
+        partyName: p.name,
+        partyAbbreviation: p.abbreviation,
+        partyColor: p.color_hex,
+        partyLogoUrl: p.logo_url,
+        ballotOrder: p.ballot_order,
+        candidateName: c.full_name,
+        candidateStatus: c.candidate_status ?? 'court_order_pending',
+        officialRemarks: c.official_remarks ?? null,
+        sourceDocument: c.source_document ?? null,
+        sourcePublicationDate: c.source_publication_date ?? null,
+      };
+    })
+    .filter((item): item is UnresolvedCandidateNotice => item !== null)
+    .sort((a, b) => a.ballotOrder - b.ballotOrder);
+
   const resultByCouncil = new Map<string, CurrentAcceptedResult>();
   for (const res of currentResults) {
     if (res.contest_id === contest.id && applicableIds.has(res.area_council_id)) {
@@ -356,6 +405,10 @@ export function calculateContestAggregate(params: {
       partyId: party.id,
       candidateName: candidate.full_name,
       runningMateName: candidate.running_mate_name,
+      candidateStatus: candidate.candidate_status,
+      officialRemarks: candidate.official_remarks ?? null,
+      sourceDocument: candidate.source_document ?? null,
+      sourcePublicationDate: candidate.source_publication_date ?? null,
       partyName: party.name,
       partyAbbreviation: party.abbreviation,
       partyColor: party.color_hex,
@@ -548,6 +601,7 @@ export function calculateContestAggregate(params: {
     turnoutPercent: safePercent(totalCast, turnoutDenominator),
     standings,
     standingsByVotes,
+    unresolvedCandidates,
     leadingCandidates,
     isTie,
     voteMargin,

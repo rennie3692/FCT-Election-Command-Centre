@@ -63,24 +63,24 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
 
   return (
     <div className="grid gap-4 lg:grid-cols-12">
-      <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 lg:col-span-5">
-        <h1 className="text-[17px] font-semibold text-[#14251F]">Report incident</h1>
+      <section className="rounded-lg border border-[#E2E8E4] bg-white p-4 lg:col-span-5">
+        <h1 className="text-[17px] font-semibold text-[#202B26]">Report incident</h1>
 
         {authorisedCouncils.length === 0 ? (
-          <p className="mt-3 text-[13px] text-[#64766D]">
+          <p className="mt-3 text-[13px] text-[#66736D]">
             No Area Council assigned to your account yet. Ask an administrator to assign your council.
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="mt-3 space-y-3">
             <div>
-              <label htmlFor="incident-contest" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="incident-contest" className="block text-[12px] font-medium text-[#66736D]">
                 Election
               </label>
               <select
                 id="incident-contest"
                 value={contestId}
                 onChange={(e) => setContestId(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[40px] w-full rounded-md border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               >
                 <option value="">General (all elections)</option>
                 {snapshot.contests
@@ -94,7 +94,7 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
             </div>
 
             <div>
-              <label htmlFor="incident-council" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="incident-council" className="block text-[12px] font-medium text-[#66736D]">
                 Area council
               </label>
               <select
@@ -102,7 +102,7 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
                 value={areaCouncilId || authorisedCouncils[0]?.id || ''}
                 onChange={(e) => setAreaCouncilId(e.target.value)}
                 disabled={authorisedCouncils.length <= 1}
-                className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7]"
+                className="mt-1 min-h-[40px] w-full rounded-md border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none disabled:bg-[#F5F7F6]"
               >
                 {authorisedCouncils.map((ac) => (
                   <option key={ac.id} value={ac.id}>
@@ -113,14 +113,14 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
             </div>
 
             <div>
-              <label htmlFor="incident-category" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="incident-category" className="block text-[12px] font-medium text-[#66736D]">
                 Incident category
               </label>
               <select
                 id="incident-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[40px] w-full rounded-md border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               >
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
@@ -131,7 +131,7 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
             </div>
 
             <div>
-              <label htmlFor="incident-desc" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="incident-desc" className="block text-[12px] font-medium text-[#66736D]">
                 Short description
               </label>
               <textarea
@@ -141,17 +141,17 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Brief factual summary (avoid personal phone numbers or emails)"
-                className="mt-1 w-full rounded-lg border border-[#DEE7E2] bg-white px-3 py-2 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 w-full rounded-md border border-[#E2E8E4] bg-white px-3 py-2 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
             {feedback && (
               <div
                 role="status"
-                className={`rounded-lg border px-3 py-2 text-[13px] font-medium ${
+                className={`rounded-md border px-3 py-2 text-[13px] font-medium ${
                   feedback.type === 'error'
                     ? 'border-[#DC2626]/30 bg-red-50 text-[#DC2626]'
-                    : 'border-[#16845B]/30 bg-[#F6F8F7] text-[#075B43]'
+                    : 'border-[#247A52]/30 bg-[#F5F7F6] text-[#123C2D]'
                 }`}
               >
                 {feedback.text}
@@ -161,7 +161,7 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
             <button
               type="submit"
               disabled={submitting || !description.trim()}
-              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#075B43] px-4 text-[14px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-[#123C2D] px-4 text-[14px] font-medium text-white hover:bg-[#0D2C21] disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               <span>{submitting ? 'Submitting...' : 'Submit'}</span>
@@ -170,23 +170,23 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
         )}
       </section>
 
-      <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 lg:col-span-7">
-        <h2 className="text-[15px] font-semibold text-[#14251F]">
+      <section className="rounded-lg border border-[#E2E8E4] bg-white p-4 lg:col-span-7">
+        <h2 className="text-[15px] font-semibold text-[#202B26]">
           Recent incidents {snapshot.incidents.length > 0 ? `(${snapshot.incidents.length})` : ''}
         </h2>
 
         {snapshot.incidents.length === 0 ? (
-          <p className="mt-3 text-[13px] text-[#64766D]">No incidents reported yet.</p>
+          <p className="mt-3 text-[13px] text-[#66736D]">No incidents reported yet.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-[#DEE7E2]">
+          <ul className="mt-3 divide-y divide-[#E2E8E4]">
             {snapshot.incidents.map((inc) => {
               const council = snapshot.areaCouncils.find((c) => c.id === inc.area_council_id);
               const isConfirmed = inc.confirmation_status === 'confirmed';
               return (
                 <li key={inc.id} className="py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px] text-[#64766D]">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px] text-[#66736D]">
                     <div className="flex flex-wrap items-center gap-x-1.5">
-                      <span className="font-semibold text-[#14251F]">
+                      <span className="font-semibold text-[#202B26]">
                         {council?.short_name ?? 'Council'}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -194,7 +194,7 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
                       <span aria-hidden="true">·</span>
                       <span
                         className={`inline-flex items-center gap-1 font-medium ${
-                          isConfirmed ? 'text-[#16845B]' : 'text-[#D97706]'
+                          isConfirmed ? 'text-[#247A52]' : 'text-[#B45309]'
                         }`}
                       >
                         {isConfirmed ? (
@@ -209,7 +209,7 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
                       {new Date(inc.reported_at).toLocaleString('en-NG')}
                     </time>
                   </div>
-                  <p className="mt-1 text-[13px] text-[#14251F]">{inc.sanitised_public_description}</p>
+                  <p className="mt-1 text-[13px] text-[#202B26]">{inc.sanitised_public_description}</p>
                 </li>
               );
             })}

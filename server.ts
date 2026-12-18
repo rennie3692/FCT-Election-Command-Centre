@@ -128,6 +128,24 @@ export function createApp() {
     next();
   });
 
+  // Direct download endpoint for the consolidated public Migration 007 SQL script
+  app.get('/downloads/007_official_2027_candidates.sql', (_req: Request, res: Response) => {
+    const filePath = path.resolve(
+      __dirname,
+      'supabase',
+      'migrations',
+      '007_official_2027_candidates.sql'
+    );
+    res.setHeader('Content-Type', 'application/sql; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="007_official_2027_candidates.sql"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(filePath, (err) => {
+      if (err && !res.headersSent) {
+        res.status(404).send('Migration file not found.');
+      }
+    });
+  });
+
   // ---------------------------------------------------------------------------
   // 1. Health & Initial Super Admin Bootstrap Status
   //    Never returns emails, tokens, or sensitive details.

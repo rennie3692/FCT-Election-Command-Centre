@@ -203,7 +203,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Compact 4-tab switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DEE7E2] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8E4] pb-3">
         <div className="flex flex-wrap gap-1.5">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -218,8 +218,8 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                 }}
                 className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
                   active
-                    ? 'border-[#075B43] bg-[#075B43] text-white'
-                    : 'border-[#DEE7E2] bg-white text-[#14251F] hover:border-[#075B43]'
+                    ? 'border-[#123C2D] bg-[#123C2D] text-white'
+                    : 'border-[#E2E8E4] bg-white text-[#202B26] hover:border-[#123C2D]'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -242,7 +242,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#075B43] px-3.5 text-[13px] font-medium text-white hover:bg-[#054533] whitespace-nowrap"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#123C2D] px-3.5 text-[13px] font-medium text-white hover:bg-[#0D2C21] whitespace-nowrap"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             <span>{showAddForm ? 'Close form' : 'Add staff'}</span>
@@ -256,7 +256,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
           className={`flex items-start justify-between gap-3 rounded-[10px] border px-3.5 py-2.5 text-[13px] font-medium ${
             notice.type === 'error'
               ? 'border-[#DC2626]/30 bg-red-50 text-[#DC2626]'
-              : 'border-[#16845B]/30 bg-white text-[#075B43]'
+              : 'border-[#247A52]/30 bg-white text-[#123C2D]'
           }`}
         >
           <span>{notice.text}</span>
@@ -275,14 +275,14 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
         <div className="space-y-4">
           {/* Optional direct Add Staff form */}
           {showAddForm && (
-            <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 sm:p-5">
+            <section className="rounded-[10px] border border-[#E2E8E4] bg-white p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[15px] font-semibold text-[#14251F]">Add staff account</h2>
+                <h2 className="text-[15px] font-semibold text-[#202B26]">Add staff account</h2>
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
                   aria-label="Close form"
-                  className="rounded p-1 text-[#64766D] hover:bg-[#F6F8F7]"
+                  className="rounded p-1 text-[#66736D] hover:bg-[#F5F7F6]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -290,7 +290,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
 
               <form onSubmit={handleCreateStaff} className="mt-3.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
-                  <label htmlFor="new-staff-name" className="block text-[12px] font-medium text-[#14251F]">
+                  <label htmlFor="new-staff-name" className="block text-[12px] font-medium text-[#202B26]">
                     Full name
                   </label>
                   <input
@@ -300,12 +300,12 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Chinedu Okafor"
-                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[13px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="new-staff-email" className="block text-[12px] font-medium text-[#14251F]">
+                  <label htmlFor="new-staff-email" className="block text-[12px] font-medium text-[#202B26]">
                     Email address
                   </label>
                   <input
@@ -315,12 +315,12 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="officer@example.org"
-                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[13px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="new-staff-password" className="block text-[12px] font-medium text-[#14251F]">
+                  <label htmlFor="new-staff-password" className="block text-[12px] font-medium text-[#202B26]">
                     Temporary password
                   </label>
                   <input
@@ -331,12 +331,12 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Min. 8 characters"
-                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[13px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="new-staff-role" className="block text-[12px] font-medium text-[#14251F]">
+                  <label htmlFor="new-staff-role" className="block text-[12px] font-medium text-[#202B26]">
                     Role
                   </label>
                   <select
@@ -345,7 +345,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                     onChange={(e) =>
                       setRoleCode(e.target.value as 'data_entry_officer' | 'admin' | 'super_admin')
                     }
-                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[13px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                   >
                     <option value="data_entry_officer">Data Entry Officer</option>
                     <option value="admin">Administrator</option>
@@ -355,14 +355,14 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
 
                 {roleCode === 'data_entry_officer' && (
                   <div>
-                    <label htmlFor="new-staff-council" className="block text-[12px] font-medium text-[#14251F]">
+                    <label htmlFor="new-staff-council" className="block text-[12px] font-medium text-[#202B26]">
                       Area Council (optional)
                     </label>
                     <select
                       id="new-staff-council"
                       value={areaCouncilId}
                       onChange={(e) => setAreaCouncilId(e.target.value)}
-                      className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                      className="mt-1 min-h-[40px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[13px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                     >
                       <option value="">Assign later</option>
                       {snapshot.areaCouncils.map((ac) => (
@@ -378,7 +378,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#075B43] px-4 text-[13px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#123C2D] px-4 text-[13px] font-medium text-white hover:bg-[#0D2C21] disabled:opacity-50"
                   >
                     <span>{busy ? 'Creating...' : 'Create account'}</span>
                   </button>
@@ -388,9 +388,9 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
           )}
 
           {/* Staff Directory */}
-          <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 sm:p-5">
+          <section className="rounded-[10px] border border-[#E2E8E4] bg-white p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[15px] font-semibold text-[#14251F]">
+              <h2 className="text-[15px] font-semibold text-[#202B26]">
                 Staff directory ({adminData.staffProfiles.length})
               </h2>
               {unassignedOfficerCount > 0 && (
@@ -407,7 +407,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-[13px]">
                 <thead>
-                  <tr className="border-b border-[#DEE7E2] text-[11px] font-semibold uppercase tracking-wide text-[#64766D]">
+                  <tr className="border-b border-[#E2E8E4] text-[11px] font-semibold uppercase tracking-wide text-[#66736D]">
                     <th className="py-2 pr-3">Name</th>
                     <th className="py-2 pr-3">Email</th>
                     <th className="py-2 pr-3">Role</th>
@@ -416,7 +416,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                     <th className="py-2 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DEE7E2]">
+                <tbody className="divide-y divide-[#E2E8E4]">
                   {adminData.staffProfiles.map((u) => {
                     const blockedForAdmin = !isSuperAdmin && u.role_code === 'super_admin';
                     const assignedCouncils = getAssignedCouncilNames(u.id);
@@ -424,20 +424,20 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
 
                     return (
                       <tr key={u.id}>
-                        <td className="py-2.5 pr-3 font-medium text-[#14251F] whitespace-nowrap">
+                        <td className="py-2.5 pr-3 font-medium text-[#202B26] whitespace-nowrap">
                           {u.full_name}
                         </td>
-                        <td className="font-data py-2.5 pr-3 text-[12px] text-[#64766D] whitespace-nowrap">
+                        <td className="font-data py-2.5 pr-3 text-[12px] text-[#66736D] whitespace-nowrap">
                           {u.email}
                         </td>
-                        <td className="py-2.5 pr-3 text-[12px] text-[#14251F] whitespace-nowrap">
+                        <td className="py-2.5 pr-3 text-[12px] text-[#202B26] whitespace-nowrap">
                           {ROLE_LABELS[u.role_code] ?? u.role_code}
                         </td>
                         <td className="py-2.5 pr-3 text-[12px] whitespace-nowrap">
                           {u.role_code === 'admin' || u.role_code === 'super_admin' ? (
-                            <span className="text-[#64766D]">All councils</span>
+                            <span className="text-[#66736D]">All councils</span>
                           ) : isOfficer && assignedCouncils.length > 0 ? (
-                            <span className="font-medium text-[#14251F]">
+                            <span className="font-medium text-[#202B26]">
                               {assignedCouncils.join(', ')}
                             </span>
                           ) : isOfficer ? (
@@ -449,19 +449,19 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                               Unassigned
                             </button>
                           ) : (
-                            <span className="text-[#64766D]">—</span>
+                            <span className="text-[#66736D]">—</span>
                           )}
                         </td>
                         <td className="py-2.5 pr-3 text-[12px] whitespace-nowrap">
                           {u.is_active ? (
-                            <span className="font-medium text-[#16845B]">Active</span>
+                            <span className="font-medium text-[#247A52]">Active</span>
                           ) : (
-                            <span className="font-medium text-[#64766D]">Inactive</span>
+                            <span className="font-medium text-[#66736D]">Inactive</span>
                           )}
                         </td>
                         <td className="py-2.5 text-right whitespace-nowrap">
                           {blockedForAdmin ? (
-                            <span className="text-[12px] text-[#64766D]">Protected</span>
+                            <span className="text-[12px] text-[#66736D]">Protected</span>
                           ) : (
                             <div className="inline-flex items-center justify-end gap-1.5">
                               <select
@@ -480,7 +480,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                                     `Updated role for ${u.full_name}.`
                                   )
                                 }
-                                className="min-h-[34px] rounded-lg border border-[#DEE7E2] bg-white px-2 text-[12px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                                className="min-h-[34px] rounded-lg border border-[#E2E8E4] bg-white px-2 text-[12px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                               >
                                 <option value="data_entry_officer">Data Entry Officer</option>
                                 <option value="admin">Administrator</option>
@@ -495,7 +495,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                                     setResetTarget({ id: u.id, fullName: u.full_name, email: u.email });
                                     setNewPassword('');
                                   }}
-                                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#DEE7E2] px-2 text-[12px] font-medium text-[#14251F] hover:border-[#075B43] hover:text-[#075B43]"
+                                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#E2E8E4] px-2 text-[12px] font-medium text-[#202B26] hover:border-[#123C2D] hover:text-[#123C2D]"
                                 >
                                   <Lock className="h-3 w-3" aria-hidden="true" />
                                   <span>Password</span>
@@ -529,7 +529,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                                 className={`min-h-[34px] rounded-lg border px-2.5 text-[12px] font-medium ${
                                   u.is_active
                                     ? 'border-[#DC2626]/35 text-[#DC2626] hover:bg-red-50'
-                                    : 'border-[#075B43] text-[#075B43] hover:bg-[#F6F8F7]'
+                                    : 'border-[#123C2D] text-[#123C2D] hover:bg-[#F5F7F6]'
                                 }`}
                               >
                                 {u.is_active ? 'Deactivate' : 'Activate'}
@@ -555,21 +555,21 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
             >
               <form
                 onSubmit={handleResetPassword}
-                className="w-full max-w-md space-y-4 rounded-[12px] border border-[#DEE7E2] bg-white p-5 shadow-xl"
+                className="w-full max-w-md space-y-4 rounded-[12px] border border-[#E2E8E4] bg-white p-5 shadow-xl"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 id="reset-pwd-title" className="text-[16px] font-semibold text-[#14251F]">
+                    <h3 id="reset-pwd-title" className="text-[16px] font-semibold text-[#202B26]">
                       Reset password
                     </h3>
-                    <p className="mt-0.5 text-[13px] text-[#64766D]">
+                    <p className="mt-0.5 text-[13px] text-[#66736D]">
                       Set a new password for {resetTarget.fullName} ({resetTarget.email}).
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setResetTarget(null)}
-                    className="rounded p-1 text-[#64766D] hover:bg-[#F6F8F7]"
+                    className="rounded p-1 text-[#66736D] hover:bg-[#F5F7F6]"
                     aria-label="Close dialog"
                   >
                     <X className="h-4 w-4" />
@@ -577,7 +577,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="reset-new-pwd" className="block text-[13px] font-medium text-[#14251F]">
+                  <label htmlFor="reset-new-pwd" className="block text-[13px] font-medium text-[#202B26]">
                     New password (min. 8 characters)
                   </label>
                   <input
@@ -588,7 +588,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Enter new password"
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                    className="mt-1 min-h-[42px] w-full rounded-lg border border-[#E2E8E4] px-3 text-[13px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                   />
                 </div>
 
@@ -596,14 +596,14 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setResetTarget(null)}
-                    className="min-h-[38px] rounded-lg border border-[#DEE7E2] px-3.5 text-[13px] font-medium text-[#14251F]"
+                    className="min-h-[38px] rounded-lg border border-[#E2E8E4] px-3.5 text-[13px] font-medium text-[#202B26]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="min-h-[38px] rounded-lg bg-[#075B43] px-4 text-[13px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+                    className="min-h-[38px] rounded-lg bg-[#123C2D] px-4 text-[13px] font-medium text-white hover:bg-[#0D2C21] disabled:opacity-50"
                   >
                     {busy ? 'Saving...' : 'Save password'}
                   </button>

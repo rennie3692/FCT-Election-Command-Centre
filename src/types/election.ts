@@ -158,15 +158,43 @@ export interface PoliticalParty {
   is_active: boolean;
 }
 
+export type CandidateStatus =
+  | 'active'
+  | 'court_order_pending'
+  | 'substituted'
+  | 'withdrawn'
+  | 'disqualified'
+  | 'inactive';
+
 export interface Candidate {
   id: string;
   environment: AppEnvironment;
   contest_id: string;
   party_id: string;
+  candidate_code?: string | null;
   full_name: string;
   running_mate_name: string | null;
+  candidate_status?: CandidateStatus;
   is_eligible: boolean;
   is_active: boolean;
+  source_document?: string | null;
+  source_publication_date?: string | null;
+  official_remarks?: string | null;
+  last_change_reason?: string | null;
+  updated_at?: string;
+}
+
+export interface CandidateAuditEntry {
+  id: string;
+  environment: AppEnvironment;
+  candidate_id: string;
+  action: 'created' | 'updated' | 'status_changed' | 'imported';
+  previous_record: Record<string, unknown> | null;
+  new_record: Record<string, unknown>;
+  source_document: string | null;
+  change_reason: string | null;
+  changed_by: string | null;
+  changed_at: string;
 }
 
 export interface RegisteredVoterStatistic {

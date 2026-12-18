@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -29,6 +29,7 @@ import {
   DEFAULT_INACTIVITY_TIMEOUT_MINUTES,
   DEFAULT_STAFF_ENVIRONMENT,
 } from './lib/appConfig';
+import { deriveElectionMode } from './lib/calculations';
 import { formatUserFriendlyError } from './lib/feedback';
 import { listQueuedSubmissions, loadCachedPublicSnapshot } from './lib/offlineDb';
 import { getSupabaseClient, isSupabaseConfigured } from './lib/supabase';
@@ -65,9 +66,9 @@ export default function App() {
   const [highlightedEventIds, setHighlightedEventIds] = useState<Set<string>>(new Set());
   const [reportsOpen, setReportsOpen] = useState(false);
   const [tvModeOpen, setTvModeOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [activeBottomTab, setActiveBottomTab] = useState<'overview' | 'councils'>('overview');
+  const [activeNavSection, setActiveNavSection] = useState<'overview' | 'councils'>('overview');
   const [timeoutNotice, setTimeoutNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'connected' | 'offline' | 'error'>(
@@ -85,22 +86,36 @@ export default function App() {
       window.history.pushState({}, '', to);
     }
     setPathname(to);
-    setMobileMenuOpen(false);
+    setNavMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const scrollToOverview = useCallback(() => {
-    setActiveBottomTab('overview');
+    setActiveNavSection('overview');
+    setNavMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const scrollToCouncils = useCallback(() => {
-    setActiveBottomTab('councils');
+    setActiveNavSection('councils');
+    setNavMenuOpen(false);
     const el = document.getElementById('area-councils');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, []);
+
+  // Close collapsible navigation drawer on Escape key
+  useEffect(() => {
+    if (!navMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNavMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navMenuOpen]);
 
   // Listen for browser back/forward navigation
   useEffect(() => {
@@ -350,6 +365,19 @@ export default function App() {
     };
   }, [effectiveEnv, isOnline, isManageRoute, isApprovedStaff, loadAllData]);
 
+  const headerElectionStatus = useMemo(() => {
+    if (!snapshot) return null;
+    const mode = deriveElectionMode({
+      election: snapshot.election,
+      contests: snapshot.contests,
+      declarations: snapshot.declarations,
+      now: new Date(),
+    });
+    if (mode === 'final') return { label: 'Officially declared', tone: 'text-[#14532D]' };
+    if (mode === 'live') return { label: 'Live reporting', tone: 'text-[#38A9DB]' };
+    return { label: 'Pre-election', tone: 'text-[#5C6E66]' };
+  }, [snapshot]);
+
   if (!isSupabaseConfigured) {
     return <SupabaseSetupState />;
   }
@@ -360,7 +388,7 @@ export default function App() {
   if (isManageRoute) {
     if (authLoading) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#F6F8F7] text-[14px] text-[#64766D]">
+        <div className="flex min-h-screen items-center justify-center bg-[#F4F6F8] text-[14px] text-[#5C6E66]">
           Loading staff portal...
         </div>
       );
@@ -378,14 +406,14 @@ export default function App() {
 
     if ((loadingData && !snapshot) || !snapshot) {
       return (
-        <div className="min-h-screen bg-[#F6F8F7] px-4 py-8">
-          <div className="mx-auto max-w-5xl space-y-4">
-            <div className="h-12 animate-pulse rounded-[10px] bg-white" />
+        <div className="min-h-screen bg-[#F4F6F8] px-4 py-8">
+          <div className="mx-auto max-w-6xl space-y-4">
+            <div className="h-12 animate-pulse rounded-lg bg-white" />
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="h-28 animate-pulse rounded-[10px] bg-white" />
-              <div className="h-28 animate-pulse rounded-[10px] bg-white" />
-              <div className="h-28 animate-pulse rounded-[10px] bg-white" />
-              <div className="h-28 animate-pulse rounded-[10px] bg-white" />
+              <div className="h-28 animate-pulse rounded-lg bg-white" />
+              <div className="h-28 animate-pulse rounded-lg bg-white" />
+              <div className="h-28 animate-pulse rounded-lg bg-white" />
+              <div className="h-28 animate-pulse rounded-lg bg-white" />
             </div>
           </div>
         </div>
@@ -432,135 +460,218 @@ export default function App() {
   // PUBLIC ELECTION RESULTS DASHBOARD (/)
   // =========================================================================
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F6F8F7] text-[#14251F]">
-      <header className="sticky top-0 z-30 border-b border-[#DEE7E2] bg-white/95 backdrop-blur-sm no-print">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Brand */}
-          <a
-            href="/"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollToOverview();
-            }}
-            className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-[#075B43] whitespace-nowrap shrink-0"
-          >
-            <img src="/icon.svg" alt="" className="h-7 w-7 shrink-0 rounded-md" />
-            <span className="hidden sm:inline">FCT Election Command Centre</span>
-            <span className="sm:hidden">FCT-ECC</span>
-          </a>
+    <div className="min-h-screen overflow-x-hidden bg-[#F4F6F8] text-[#172B24]">
+      <header className="sticky top-0 z-30 border-b border-[#E2E8EE] bg-white shadow-[0_1px_2px_rgba(23,43,36,0.03)] no-print">
+        <div className="flex min-h-[60px] w-full items-center justify-between gap-2.5 px-3 py-1.5 sm:px-6">
+          {/* Top-left Hamburger Menu Trigger + APC Brand Identity */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setNavMenuOpen((v) => !v)}
+              aria-label={navMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={navMenuOpen}
+              aria-controls="dashboard-nav-drawer"
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[#E2E8EE] bg-white text-[#172B24] transition-colors hover:border-[#14532D]/40 hover:bg-[#F4F6F8] hover:text-[#14532D]"
+            >
+              {navMenuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
 
-          {/* Desktop Navigation */}
-          <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
-            <button
-              type="button"
-              onClick={scrollToOverview}
-              className="min-h-[38px] rounded-lg px-3 text-[14px] font-medium text-[#14251F] transition-colors hover:bg-[#F6F8F7] hover:text-[#075B43] whitespace-nowrap"
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToOverview();
+              }}
+              className="flex min-w-0 items-center gap-2.5"
             >
-              Overview
-            </button>
-            <button
-              type="button"
-              onClick={scrollToCouncils}
-              className="min-h-[38px] rounded-lg px-3 text-[14px] font-medium text-[#14251F] transition-colors hover:bg-[#F6F8F7] hover:text-[#075B43] whitespace-nowrap"
-            >
-              Councils
-            </button>
-            <button
-              type="button"
-              onClick={() => setReportsOpen(true)}
-              disabled={!snapshot}
-              className="min-h-[38px] rounded-lg px-3 text-[14px] font-medium text-[#14251F] transition-colors hover:bg-[#F6F8F7] hover:text-[#075B43] disabled:opacity-40 whitespace-nowrap"
-            >
-              Reports
-            </button>
-            <button
-              type="button"
-              onClick={() => setTvModeOpen(true)}
-              disabled={!snapshot}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-[14px] font-medium text-[#14251F] transition-colors hover:bg-[#F6F8F7] hover:text-[#075B43] disabled:opacity-40 whitespace-nowrap"
-            >
-              <Tv className="h-4 w-4 text-[#075B43]" aria-hidden="true" />
-              <span>TV Mode</span>
-            </button>
+              <img
+                src="/party-logos/apc.jpg"
+                alt="APC official logo"
+                className="h-9 w-9 shrink-0 rounded-lg border border-[#E2E8EE] bg-white object-contain p-0.5"
+              />
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-[13.5px] font-semibold tracking-tight text-[#172B24] sm:text-[15px]">
+                  FCT Election Command Centre
+                </div>
+                <div className="truncate text-[11px] font-medium text-[#5C6E66]">
+                  APC Support Group Initiative
+                </div>
+              </div>
+            </a>
+          </div>
+
+          {/* Right Utility Actions */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => void loadAllData(false)}
               aria-label="Refresh election results"
-              title="Refresh"
-              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-[#DEE7E2] bg-white text-[#14251F] transition-colors hover:bg-[#F6F8F7]"
+              title="Refresh results"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#E2E8EE] bg-white text-[#172B24] transition-colors hover:border-[#14532D]/40 hover:bg-[#F4F6F8]"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => navigate('/manage')}
-              className="ml-1 inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#075B43] px-3.5 text-[14px] font-medium text-white transition-colors hover:bg-[#054533] whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#14532D] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#0F3F22] sm:px-3.5 whitespace-nowrap"
             >
               <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Staff</span>
+              <span className="hidden sm:inline">Staff Access</span>
+              <span className="sm:hidden">Staff</span>
             </button>
-          </nav>
+          </div>
+        </div>
+      </header>
 
-          {/* Mobile Menu Button ONLY (no duplicated bottom-nav items in mobile header) */}
+      {/* Collapsible Top-Left Navigation Drawer (Hidden by default on desktop and mobile) */}
+      {navMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Dashboard navigation"
+        >
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={mobileMenuOpen}
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#DEE7E2] bg-white text-[#14251F] md:hidden"
+            aria-label="Close navigation menu"
+            onClick={() => setNavMenuOpen(false)}
+            className="fixed inset-0 bg-[#172B24]/30"
+          />
+          <aside
+            id="dashboard-nav-drawer"
+            className="fixed inset-y-0 left-0 z-10 flex w-72 max-w-[85vw] flex-col border-r border-[#E2E8EE] bg-white shadow-xl"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
+            <div className="flex min-h-[60px] items-center justify-between border-b border-[#E2E8EE] px-4 py-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <img
+                  src="/party-logos/apc.jpg"
+                  alt=""
+                  className="h-7 w-7 shrink-0 rounded-md border border-[#E2E8EE] bg-white object-contain p-0.5"
+                />
+                <div className="min-w-0 leading-tight">
+                  <div className="truncate text-[13px] font-semibold text-[#172B24]">
+                    Dashboard Menu
+                  </div>
+                  <div className="truncate text-[11px] text-[#5C6E66]">
+                    APC Support Group Initiative
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNavMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="inline-flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-lg text-[#5C6E66] transition-colors hover:bg-[#F4F6F8] hover:text-[#172B24]"
+              >
+                <X className="h-4.5 w-4.5" aria-hidden="true" />
+              </button>
+            </div>
 
-        {/* Mobile Dropdown Menu (TV Mode, Refresh data, About) */}
-        {mobileMenuOpen && (
-          <div className="border-t border-[#DEE7E2] bg-white px-4 py-2.5 md:hidden">
-            <div className="flex flex-col gap-1">
+            <nav aria-label="Primary navigation" className="flex flex-1 flex-col gap-1 p-3">
+              <button
+                type="button"
+                onClick={scrollToOverview}
+                className={`flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium transition-colors ${
+                  activeNavSection === 'overview'
+                    ? 'bg-[#14532D]/8 text-[#14532D]'
+                    : 'text-[#172B24] hover:bg-[#F4F6F8] hover:text-[#14532D]'
+                }`}
+              >
+                <BarChart3 className="h-4 w-4 shrink-0 text-[#14532D]" aria-hidden="true" />
+                <span>Overview</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={scrollToCouncils}
+                className={`flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium transition-colors ${
+                  activeNavSection === 'councils'
+                    ? 'bg-[#14532D]/8 text-[#14532D]'
+                    : 'text-[#172B24] hover:bg-[#F4F6F8] hover:text-[#14532D]'
+                }`}
+              >
+                <MapPin className="h-4 w-4 shrink-0 text-[#14532D]" aria-hidden="true" />
+                <span>Area Councils</span>
+              </button>
+
               <button
                 type="button"
                 disabled={!snapshot}
                 onClick={() => {
-                  setMobileMenuOpen(false);
+                  setNavMenuOpen(false);
+                  setReportsOpen(true);
+                }}
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium text-[#172B24] transition-colors hover:bg-[#F4F6F8] hover:text-[#14532D] disabled:opacity-40"
+              >
+                <FileText className="h-4 w-4 shrink-0 text-[#14532D]" aria-hidden="true" />
+                <span>Reports</span>
+              </button>
+
+              <div className="my-2 border-t border-[#E2E8EE]" />
+
+              <button
+                type="button"
+                disabled={!snapshot}
+                onClick={() => {
+                  setNavMenuOpen(false);
                   setTvModeOpen(true);
                 }}
-                className="flex min-h-[42px] items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#14251F] hover:bg-[#F6F8F7] disabled:opacity-40"
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium text-[#172B24] transition-colors hover:bg-[#F4F6F8] hover:text-[#14532D] disabled:opacity-40"
               >
-                <Tv className="h-4 w-4 text-[#075B43]" aria-hidden="true" />
+                <Tv className="h-4 w-4 shrink-0 text-[#38A9DB]" aria-hidden="true" />
                 <span>TV Mode</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
-                  setMobileMenuOpen(false);
+                  setNavMenuOpen(false);
                   void loadAllData(false);
                 }}
-                className="flex min-h-[42px] items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#14251F] hover:bg-[#F6F8F7]"
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium text-[#172B24] transition-colors hover:bg-[#F4F6F8] hover:text-[#14532D]"
               >
-                <RefreshCw className={`h-4 w-4 text-[#075B43] ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <RefreshCw
+                  className={`h-4 w-4 shrink-0 text-[#14532D] ${refreshing ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
                 <span>Refresh data</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
-                  setMobileMenuOpen(false);
+                  setNavMenuOpen(false);
                   setAboutOpen(true);
                 }}
-                className="flex min-h-[42px] items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#14251F] hover:bg-[#F6F8F7]"
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium text-[#172B24] transition-colors hover:bg-[#F4F6F8] hover:text-[#14532D]"
               >
-                <Info className="h-4 w-4 text-[#075B43]" aria-hidden="true" />
-                <span>About</span>
+                <Info className="h-4 w-4 shrink-0 text-[#5C6E66]" aria-hidden="true" />
+                <span>About FCT-ECC</span>
               </button>
-            </div>
-          </div>
-        )}
-      </header>
+            </nav>
 
-      <main className="mx-auto max-w-5xl px-4 pt-4 pb-24 sm:px-6 md:pt-5 md:pb-10">
+            {headerElectionStatus && (
+              <div className="border-t border-[#E2E8EE] px-4 py-3 text-[12px] text-[#5C6E66]">
+                Election status:{' '}
+                <span className={`font-semibold ${headerElectionStatus.tone}`}>
+                  {headerElectionStatus.label}
+                </span>
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
+
+      <main className="w-full px-3 pt-3 pb-6 sm:px-6 sm:pt-4">
         {dataError && (
           <div
             role="alert"
-            className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-[#DC2626]/30 bg-red-50 px-4 py-3 text-[13px] text-[#DC2626]"
+            className="mb-3.5 flex items-start justify-between gap-3 rounded-xl border border-[#D62828]/30 bg-red-50 px-4 py-3 text-[13px] text-[#D62828]"
           >
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -569,7 +680,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => void loadAllData(false)}
-              className="shrink-0 font-medium underline underline-offset-2"
+              className="shrink-0 font-semibold underline underline-offset-2"
             >
               Retry
             </button>
@@ -577,15 +688,19 @@ export default function App() {
         )}
 
         {loadingData && !snapshot ? (
-          <div className="space-y-3" aria-label="Loading election results">
-            <div className="h-14 animate-pulse rounded-[10px] bg-white" />
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-              <div className="h-24 animate-pulse rounded-[10px] bg-white" />
-              <div className="h-24 animate-pulse rounded-[10px] bg-white" />
-              <div className="h-24 animate-pulse rounded-[10px] bg-white" />
-              <div className="h-24 animate-pulse rounded-[10px] bg-white" />
+          <div className="space-y-3.5" aria-label="Loading election results">
+            <div className="h-20 animate-pulse rounded-xl bg-[#14532D]/15" />
+            <div className="h-12 animate-pulse rounded-xl bg-white" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="h-24 animate-pulse rounded-xl bg-white" />
+              <div className="h-24 animate-pulse rounded-xl bg-white" />
+              <div className="h-24 animate-pulse rounded-xl bg-white" />
             </div>
-            <div className="h-48 animate-pulse rounded-[10px] bg-white" />
+            <div className="h-36 animate-pulse rounded-xl bg-white" />
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="h-72 animate-pulse rounded-xl bg-white lg:col-span-6" />
+              <div className="h-72 animate-pulse rounded-xl bg-white lg:col-span-6" />
+            </div>
           </div>
         ) : snapshot ? (
           <PublicDashboard
@@ -598,79 +713,43 @@ export default function App() {
         ) : null}
       </main>
 
-      {/* Mobile Bottom Navigation — 4 Clear Destinations */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#DEE7E2] bg-white md:hidden no-print"
-      >
-        <div className="grid grid-cols-4">
-          <button
-            type="button"
-            onClick={scrollToOverview}
-            className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              activeBottomTab === 'overview' ? 'text-[#075B43]' : 'text-[#64766D]'
-            }`}
-          >
-            <BarChart3 className="h-5 w-5" aria-hidden="true" />
-            <span>Overview</span>
-          </button>
-          <button
-            type="button"
-            onClick={scrollToCouncils}
-            className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              activeBottomTab === 'councils' ? 'text-[#075B43]' : 'text-[#64766D]'
-            }`}
-          >
-            <MapPin className="h-5 w-5" aria-hidden="true" />
-            <span>Councils</span>
-          </button>
-          <button
-            type="button"
-            disabled={!snapshot}
-            onClick={() => setReportsOpen(true)}
-            className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#64766D] disabled:opacity-40"
-          >
-            <FileText className="h-5 w-5" aria-hidden="true" />
-            <span>Reports</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/manage')}
-            className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#075B43]"
-          >
-            <Lock className="h-5 w-5" aria-hidden="true" />
-            <span>Staff</span>
-          </button>
-        </div>
-      </nav>
-
-      {/* Compact About Modal (from mobile menu) */}
+      {/* Compact About Modal */}
       {aboutOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B24]/45 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="about-modal-title"
         >
-          <div className="w-full max-w-sm rounded-xl border border-[#DEE7E2] bg-white p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[#E2E8EE] bg-white p-5 shadow-lg">
             <div className="flex items-center justify-between gap-2">
-              <h2 id="about-modal-title" className="text-[16px] font-semibold text-[#14251F]">
-                About FCT-ECC
-              </h2>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/party-logos/apc.jpg"
+                  alt="APC official logo"
+                  className="h-8 w-8 rounded-md border border-[#E2E8EE] bg-white object-contain p-0.5"
+                />
+                <div>
+                  <h2 id="about-modal-title" className="text-[15px] font-semibold text-[#172B24]">
+                    FCT Election Command Centre
+                  </h2>
+                  <p className="text-[11px] text-[#5C6E66]">APC Support Group Initiative</p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setAboutOpen(false)}
                 aria-label="Close about dialog"
-                className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[#64766D] hover:bg-[#F6F8F7]"
+                className="flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-lg text-[#5C6E66] hover:bg-[#F4F6F8]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-[#64766D]">
-              FCT Election Monitoring Dashboard operated by the FCT Election Command Centre monitoring team across Abaji, AMAC, Bwari, Gwagwalada, Kuje, and Kwali.
+            <p className="mt-3 text-[13px] leading-relaxed text-[#5C6E66]">
+              Independent election monitoring platform tracking results across Abaji, Abuja Municipal Area Council (AMAC), Bwari, Gwagwalada, Kuje, and Kwali.
             </p>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#14251F]">
-              Provisional results are subject to official declaration by INEC.
+            <p className="mt-2 text-[13px] leading-relaxed text-[#172B24]">
+              This is not an official INEC platform. Provisional results remain subject to official declaration by INEC.
             </p>
           </div>
         </div>

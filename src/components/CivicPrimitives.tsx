@@ -27,6 +27,10 @@ export const PartyLogo: React.FC<PartyLogoProps> = ({
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [logoUrl]);
+
   const dims =
     size === 'lg'
       ? 'h-10 w-10 text-xs'
@@ -34,9 +38,13 @@ export const PartyLogo: React.FC<PartyLogoProps> = ({
         ? 'h-7 w-7 text-[10px]'
         : 'h-8 w-8 text-[11px]';
 
+  const trimmedUrl = logoUrl?.trim() ?? '';
   const safeUrl =
-    logoUrl && (logoUrl.startsWith('https://') || logoUrl.startsWith('/')) && !imgFailed
-      ? logoUrl
+    trimmedUrl &&
+    (trimmedUrl.startsWith('https://') ||
+      (trimmedUrl.startsWith('/') && !trimmedUrl.startsWith('//'))) &&
+    !imgFailed
+      ? trimmedUrl
       : null;
 
   if (safeUrl) {
@@ -46,15 +54,15 @@ export const PartyLogo: React.FC<PartyLogoProps> = ({
         alt={`${name} (${abbreviation}) logo`}
         referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
-        className={`${dims} shrink-0 rounded-lg border border-[#DEE7E2] bg-white object-contain p-0.5`}
+        className={`${dims} shrink-0 rounded-md border border-[#E2E8EE] bg-white object-contain p-0.5`}
       />
     );
   }
 
   return (
     <div
-      className={`${dims} flex shrink-0 items-center justify-center rounded-lg font-semibold tracking-tight text-white`}
-      style={{ backgroundColor: colorHex || '#075B43' }}
+      className={`${dims} flex shrink-0 items-center justify-center rounded-md font-semibold tracking-tight text-white`}
+      style={{ backgroundColor: colorHex || '#14532D' }}
       aria-label={`${name} emblem`}
     >
       {abbreviation.slice(0, 4)}
@@ -80,32 +88,32 @@ export const StatusLabel: React.FC<StatusLabelProps> = ({
     not_started: {
       label: 'Not started',
       icon: <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
-      cls: 'text-[#64766D]',
+      cls: 'text-[#5C6E66]',
     },
     partial: {
       label: 'Partial',
       icon: <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
-      cls: 'text-[#D97706]',
+      cls: 'text-[#38A9DB]',
     },
     complete: {
       label: 'Complete',
       icon: <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
-      cls: 'text-[#16845B]',
+      cls: 'text-[#14532D]',
     },
     disputed: {
       label: 'Disputed',
       icon: <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
-      cls: 'text-[#DC2626]',
+      cls: 'text-[#D62828]',
     },
     officially_declared: {
       label: 'Officially declared',
       icon: <Award className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
-      cls: 'text-[#075B43]',
+      cls: 'text-[#14532D]',
     },
     not_applicable: {
       label: 'Not applicable',
       icon: <MinusCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
-      cls: 'text-[#64766D]',
+      cls: 'text-[#5C6E66]',
     },
   };
 
@@ -123,10 +131,10 @@ export const StatusLabel: React.FC<StatusLabelProps> = ({
         status !== 'not_applicable' &&
         status !== 'officially_declared' && (
           <>
-            <span aria-hidden="true" className="text-[#B3C3BB]">·</span>
+            <span aria-hidden="true" className="text-[#CBD5DF]">·</span>
             <span
               className={`inline-flex items-center gap-1 ${
-                verificationLabel === 'Verified' ? 'text-[#075B43]' : 'text-[#64766D]'
+                verificationLabel === 'Verified' ? 'text-[#14532D]' : 'text-[#5C6E66]'
               }`}
             >
               {verificationLabel === 'Verified' && (
@@ -181,28 +189,28 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-[#DEE7E2] bg-white p-5">
+      <div className="w-full max-w-md rounded-xl border border-[#E2E8EE] bg-white p-5 shadow-lg">
         <div className="flex items-start justify-between gap-3">
-          <h2 id="confirm-dialog-title" className="text-base font-semibold text-[#14251F]">
+          <h2 id="confirm-dialog-title" className="text-base font-semibold text-[#172B24]">
             {title}
           </h2>
           <button
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="flex min-h-[36px] min-w-[36px] -mr-1.5 -mt-1.5 items-center justify-center rounded-lg text-[#64766D] hover:bg-[#F6F8F7]"
+            className="flex min-h-[44px] min-w-[44px] -mr-2 -mt-2 items-center justify-center rounded-lg text-[#5C6E66] hover:bg-[#F4F6F8]"
             aria-label="Close dialog"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-2 text-sm leading-relaxed text-[#64766D]">{description}</p>
+        <p className="mt-2 text-sm leading-relaxed text-[#5C6E66]">{description}</p>
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="min-h-[40px] rounded-lg border border-[#DEE7E2] px-4 text-sm font-medium text-[#14251F] hover:bg-[#F6F8F7]"
+            className="min-h-[44px] rounded-lg border border-[#E2E8EE] px-4 text-sm font-medium text-[#172B24] hover:bg-[#F4F6F8]"
           >
             {cancelLabel}
           </button>
@@ -210,8 +218,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            className={`min-h-[40px] rounded-lg px-4 text-sm font-medium text-white transition-colors disabled:opacity-60 ${
-              tone === 'danger' ? 'bg-[#DC2626] hover:bg-red-700' : 'bg-[#075B43] hover:bg-[#054432]'
+            className={`min-h-[44px] rounded-lg px-4 text-sm font-medium text-white transition-colors disabled:opacity-60 ${
+              tone === 'danger' ? 'bg-[#D62828] hover:bg-[#B91C1C]' : 'bg-[#14532D] hover:bg-[#0F3F22]'
             }`}
           >
             {busy ? 'Please wait...' : confirmLabel}

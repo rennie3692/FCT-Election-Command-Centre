@@ -17,6 +17,7 @@ import {
   Sparkles,
   Tv,
   Users,
+  Vote,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -38,11 +39,12 @@ import { IncidentReportPanel } from '../IncidentReportPanel';
 import { PublicDashboard } from '../PublicDashboard';
 import { ResultEntryWorkspace } from '../ResultEntryWorkspace';
 import { ApproveResultsView } from './ApproveResultsView';
+import { ManageCandidatesView } from './ManageCandidatesView';
 import { ManageSettingsView } from './ManageSettingsView';
 import { ManageStaffView } from './ManageStaffView';
 
 type StaffSection = 'home' | 'submit' | 'incident' | 'history' | 'admin';
-type AdminSubTab = 'exceptions' | 'staff' | 'settings' | 'live_view';
+type AdminSubTab = 'exceptions' | 'candidates' | 'staff' | 'settings' | 'live_view';
 
 interface ManagePortalProps {
   snapshot: DashboardSnapshot;
@@ -99,8 +101,14 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
   onGoToPublicSite,
 }) => {
   const { profile, effectiveRole, isAdmin, canSubmitForCouncil, hasPermission, signOut } = useAuth();
-  const hasActiveCouncilAssignment =
-    isAdmin || snapshot.areaCouncils.some((ac) => ac.is_active && canSubmitForCouncil(environment, ac.id));
+  const assignedCouncils = useMemo(
+    () =>
+      snapshot.areaCouncils.filter(
+        (ac) => ac.is_active && canSubmitForCouncil(environment, ac.id)
+      ),
+    [snapshot.areaCouncils, canSubmitForCouncil, environment]
+  );
+  const hasActiveCouncilAssignment = isAdmin || assignedCouncils.length > 0;
   const [section, setSection] = useState<StaffSection>('home');
   const [adminTab, setAdminTab] = useState<AdminSubTab>('exceptions');
   const [practiceBusy, setPracticeBusy] = useState(false);
@@ -195,7 +203,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
       tasks.push({
         id: 'admin',
         title: 'Administration',
-        subtitle: 'Exceptions, official declarations, staff, and election settings.',
+        subtitle: 'Exceptions, official declarations, candidates, staff, and settings.',
         icon: ShieldCheck,
         badge: pendingExceptionsCount,
       });
@@ -246,13 +254,13 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F6F8F7] text-[#14251F]">
+    <div className="min-h-screen overflow-x-hidden bg-[#F4F6F8] text-[#172B24]">
       {/* Compact Practice Mode Bar */}
       {environment === 'demo' && (
-        <div className="border-b border-[#D97706]/35 bg-amber-50 px-4 py-2 text-amber-950 no-print">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-[12px] sm:text-[13px]">
+        <div className="border-b border-[#B45309]/30 bg-amber-50 px-4 py-2 text-amber-950 no-print">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 text-[12px] sm:text-[13px]">
             <div className="flex items-center gap-2 font-medium">
-              <FlaskConical className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+              <FlaskConical className="h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
               <span>Practice Mode — Fictional training data</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -262,7 +270,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
                     type="button"
                     disabled={practiceBusy}
                     onClick={() => void handleLoadFictionalPractice()}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#075B43] px-2.5 text-[12px] font-medium text-white hover:bg-[#054533] disabled:opacity-50 whitespace-nowrap"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#14532D] px-3 text-[12px] font-medium text-white hover:bg-[#0F3F22] disabled:opacity-50 whitespace-nowrap"
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Load sample</span>
@@ -271,7 +279,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
                     type="button"
                     disabled={practiceBusy}
                     onClick={() => setConfirmResetPractice(true)}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#D97706]/40 bg-white px-2.5 text-[12px] font-medium text-amber-950 hover:bg-amber-50 disabled:opacity-50 whitespace-nowrap"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#B45309]/35 bg-white px-3 text-[12px] font-medium text-amber-950 hover:bg-amber-50 disabled:opacity-50 whitespace-nowrap"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Reset</span>
@@ -281,7 +289,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
               <button
                 type="button"
                 onClick={() => onSwitchEnvironment('production')}
-                className="min-h-[32px] rounded-lg bg-amber-900 px-2.5 text-[12px] font-medium text-white hover:bg-amber-950 whitespace-nowrap"
+                className="min-h-[36px] rounded-lg bg-amber-900 px-3 text-[12px] font-medium text-white hover:bg-amber-950 whitespace-nowrap"
               >
                 Switch to Live
               </button>
@@ -291,31 +299,40 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
       )}
 
       {/* Compact Staff Header */}
-      <header className="sticky top-0 z-30 border-b border-[#DEE7E2] bg-white/95 backdrop-blur-sm no-print">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-[#E2E8EE] bg-white shadow-[0_1px_2px_rgba(23,43,36,0.03)] no-print">
+        <div className="mx-auto flex min-h-[60px] max-w-6xl items-center justify-between gap-2 px-3 py-1.5 sm:px-6">
           <button
             type="button"
             onClick={() => setSection('home')}
-            className="flex items-center gap-2 text-left text-[15px] font-semibold tracking-tight text-[#075B43] whitespace-nowrap shrink-0"
+            className="flex min-w-0 items-center gap-2.5 text-left"
           >
-            <img src="/icon.svg" alt="" className="h-7 w-7 shrink-0 rounded-md" />
-            <span>FCT-ECC Staff</span>
+            <img
+              src="/party-logos/apc.jpg"
+              alt="APC official logo"
+              className="h-9 w-9 shrink-0 rounded-lg border border-[#E2E8EE] bg-white object-contain p-0.5"
+            />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-[14px] font-semibold tracking-tight text-[#172B24] sm:text-[15px]">
+                FCT-ECC Staff
+              </div>
+              <div className="truncate text-[11px] text-[#5C6E66]">APC Support Group Initiative</div>
+            </div>
           </button>
 
           {(!isOnline || syncStatus === 'pending_sync' || syncStatus === 'conflict_detected') && (
-            <div className="hidden items-center gap-1.5 text-[12px] font-medium text-[#D97706] lg:flex">
+            <div className="hidden items-center gap-1.5 text-[12px] font-medium text-[#B45309] lg:flex">
               <CloudOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{SYNC_LABELS[syncStatus]}</span>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={onGoToPublicSite}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-2.5 sm:px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43] hover:text-[#075B43] whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E2E8EE] bg-white px-2.5 text-[13px] font-medium text-[#172B24] hover:border-[#14532D] hover:text-[#14532D] sm:px-3 whitespace-nowrap"
             >
-              <ArrowLeft className="h-4 w-4 text-[#075B43]" aria-hidden="true" />
+              <ArrowLeft className="h-3.5 w-3.5 text-[#14532D]" aria-hidden="true" />
               <span className="hidden sm:inline">Public dashboard</span>
               <span className="sm:hidden">Public</span>
             </button>
@@ -324,9 +341,9 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
               <button
                 type="button"
                 onClick={() => onSwitchEnvironment('demo')}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-2.5 text-[13px] font-medium text-[#14251F] hover:border-[#D97706] whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E2E8EE] bg-white px-2.5 text-[13px] font-medium text-[#172B24] hover:border-[#B45309] whitespace-nowrap"
               >
-                <FlaskConical className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+                <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[#B45309]" aria-hidden="true" />
                 <span className="hidden md:inline">Practice</span>
               </button>
             )}
@@ -335,7 +352,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
               type="button"
               onClick={() => void onRefresh()}
               aria-label="Refresh data"
-              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-[#DEE7E2] bg-white text-[#14251F] hover:bg-[#F6F8F7]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#E2E8EE] bg-white text-[#172B24] hover:bg-[#F4F6F8]"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -343,23 +360,23 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
             <button
               type="button"
               onClick={() => void signOut()}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-2.5 text-[13px] font-medium text-[#14251F] hover:bg-[#F6F8F7] whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E2E8EE] bg-white px-2.5 text-[13px] font-medium text-[#172B24] hover:bg-[#F4F6F8] whitespace-nowrap"
             >
-              <LogOut className="h-4 w-4 text-[#64766D]" />
+              <LogOut className="h-4 w-4 text-[#5C6E66]" />
               <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
         {practiceNotice && (
           <div
             role="status"
-            className={`mb-4 rounded-[10px] border px-3.5 py-2.5 text-[13px] font-medium ${
+            className={`mb-4 rounded-lg border px-3.5 py-2.5 text-[13px] font-medium ${
               practiceNotice.type === 'error'
                 ? 'border-[#DC2626]/30 bg-red-50 text-[#DC2626]'
-                : 'border-[#16845B]/30 bg-white text-[#075B43]'
+                : 'border-[#247A52]/30 bg-white text-[#123C2D]'
             }`}
           >
             {practiceNotice.text}
@@ -372,9 +389,9 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
             <button
               type="button"
               onClick={() => setSection('home')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E2E8E4] bg-white px-3 text-[13px] font-medium text-[#202B26] hover:border-[#123C2D]"
             >
-              <ArrowLeft className="h-4 w-4 text-[#075B43]" />
+              <ArrowLeft className="h-3.5 w-3.5 text-[#123C2D]" />
               <span>Staff home</span>
             </button>
 
@@ -382,17 +399,17 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
               <button
                 type="button"
                 onClick={onOpenReports}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E2E8E4] bg-white px-3 text-[13px] font-medium text-[#202B26] hover:border-[#123C2D]"
               >
-                <Download className="h-4 w-4 text-[#075B43]" />
+                <Download className="h-3.5 w-3.5 text-[#123C2D]" />
                 <span>Reports</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenTvMode}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E2E8E4] bg-white px-3 text-[13px] font-medium text-[#202B26] hover:border-[#123C2D]"
               >
-                <Tv className="h-4 w-4 text-[#075B43]" />
+                <Tv className="h-3.5 w-3.5 text-[#123C2D]" />
                 <span>TV Mode</span>
               </button>
             </div>
@@ -401,14 +418,14 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
 
         {/* STAFF HOME */}
         {section === 'home' && (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <div className="text-[12px] font-medium text-[#075B43]">
+                <div className="text-[12px] font-medium text-[#123C2D]">
                   {ROLE_NAMES[effectiveRole] ?? effectiveRole} ·{' '}
                   {environment === 'demo' ? 'Practice Mode' : 'Live 2027 Election'}
                 </div>
-                <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight text-[#14251F] sm:text-[24px]">
+                <h1 className="mt-0.5 text-[20px] font-semibold tracking-tight text-[#202B26] sm:text-[22px]">
                   {profile?.full_name}
                 </h1>
               </div>
@@ -417,28 +434,41 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
                 <button
                   type="button"
                   onClick={onOpenReports}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E2E8E4] bg-white px-3 text-[13px] font-medium text-[#202B26] hover:border-[#123C2D]"
                 >
-                  <Download className="h-4 w-4 text-[#075B43]" />
+                  <Download className="h-3.5 w-3.5 text-[#123C2D]" />
                   <span>Reports</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenTvMode}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E2E8E4] bg-white px-3 text-[13px] font-medium text-[#202B26] hover:border-[#123C2D]"
                 >
-                  <Tv className="h-4 w-4 text-[#075B43]" />
+                  <Tv className="h-3.5 w-3.5 text-[#123C2D]" />
                   <span>TV Mode</span>
                 </button>
               </div>
             </div>
 
+            {/* Officer Assigned Area Council Banner */}
+            {!isAdmin && hasActiveCouncilAssignment && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#247A52]/30 bg-white px-4 py-2.5 text-[13px]">
+                <span className="text-[#66736D]">
+                  Assigned Area Council:{' '}
+                  <strong className="font-semibold text-[#123C2D]">
+                    {assignedCouncils.map((c) => c.name).join(', ')}
+                  </strong>
+                </span>
+                <span className="text-[12px] font-medium text-[#247A52]">Authorised for result submission</span>
+              </div>
+            )}
+
             {!hasActiveCouncilAssignment && (
               <div
                 role="status"
-                className="flex items-center gap-2 rounded-[10px] border border-[#D97706]/35 bg-amber-50 px-3.5 py-2.5 text-[13px] font-medium text-amber-950"
+                className="flex items-center gap-2 rounded-lg border border-[#B45309]/35 bg-amber-50 px-3.5 py-2.5 text-[13px] font-medium text-amber-950"
               >
-                <AlertCircle className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
                 <span>
                   No Area Council assigned yet. An administrator must assign your council before you can submit results.
                 </span>
@@ -447,13 +477,13 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
 
             {/* Compact 2×2 / 4-col Operational KPI Row */}
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-              <div className="rounded-[10px] border border-[#DEE7E2] bg-white p-3.5">
-                <div className="text-[12px] text-[#64766D]">Status</div>
-                <div className="mt-1 text-[16px] font-semibold text-[#14251F]">
+              <div className="rounded-lg border border-[#E2E8E4] bg-white p-3.5">
+                <div className="text-[12px] text-[#66736D]">Election status</div>
+                <div className="mt-1 text-[16px] font-semibold text-[#202B26]">
                   {MODE_LABELS[electionMode] ?? electionMode}
                 </div>
                 {countdownParts && !countdownParts.isComplete ? (
-                  <div className="font-data mt-0.5 text-[11px] font-medium text-[#075B43]">
+                  <div className="font-data mt-0.5 text-[11px] font-medium text-[#123C2D]">
                     {formatCountdownCompact(countdownParts)}
                   </div>
                 ) : !targetDate && isAdmin ? (
@@ -463,32 +493,32 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
                       setAdminTab('settings');
                       setSection('admin');
                     }}
-                    className="mt-0.5 text-[11px] font-medium text-[#075B43] hover:underline"
+                    className="mt-0.5 text-[11px] font-medium text-[#123C2D] hover:underline"
                   >
                     Set election date
                   </button>
                 ) : null}
               </div>
 
-              <div className="rounded-[10px] border border-[#DEE7E2] bg-white p-3.5">
-                <div className="text-[12px] text-[#64766D]">Councils reporting</div>
-                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#075B43]">
+              <div className="rounded-lg border border-[#E2E8E4] bg-white p-3.5">
+                <div className="text-[12px] text-[#66736D]">Area Councils reporting</div>
+                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#123C2D]">
                   {leadOverview
                     ? `${leadOverview.reportedCouncilCount}/${leadOverview.applicableCouncilCount}`
                     : '0/6'}
                 </div>
               </div>
 
-              <div className="rounded-[10px] border border-[#DEE7E2] bg-white p-3.5">
-                <div className="text-[12px] text-[#64766D]">Exceptions / review</div>
-                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#14251F]">
+              <div className="rounded-lg border border-[#E2E8E4] bg-white p-3.5">
+                <div className="text-[12px] text-[#66736D]">Exceptions / review</div>
+                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#202B26]">
                   {pendingExceptionsCount}
                 </div>
               </div>
 
-              <div className="rounded-[10px] border border-[#DEE7E2] bg-white p-3.5">
-                <div className="text-[12px] text-[#64766D]">Declared contests</div>
-                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#14251F]">
+              <div className="rounded-lg border border-[#E2E8E4] bg-white p-3.5">
+                <div className="text-[12px] text-[#66736D]">Declared contests</div>
+                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#202B26]">
                   {snapshot.declarations.length}/{snapshot.contests.filter((c) => c.is_enabled).length}
                 </div>
               </div>
@@ -503,21 +533,21 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
                     key={task.id}
                     type="button"
                     onClick={() => setSection(task.id)}
-                    className="group flex items-start gap-3.5 rounded-[10px] border border-[#DEE7E2] bg-white p-4 text-left transition-colors hover:border-[#075B43]"
+                    className="group flex items-start gap-3.5 rounded-lg border border-[#E2E8E4] bg-white p-4 text-left transition-colors hover:border-[#123C2D]"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F6F8F7] text-[#075B43] transition-colors group-hover:bg-[#075B43] group-hover:text-white">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#F5F7F6] text-[#123C2D] transition-colors group-hover:bg-[#123C2D] group-hover:text-white">
+                      <Icon className="h-4.5 w-4.5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-[15px] font-semibold text-[#14251F]">{task.title}</h2>
+                        <h2 className="text-[15px] font-semibold text-[#202B26]">{task.title}</h2>
                         {task.badge && task.badge > 0 ? (
-                          <span className="font-data rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                          <span className="font-data rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                             {task.badge}
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 text-[13px] text-[#64766D]">{task.subtitle}</p>
+                      <p className="mt-0.5 text-[13px] text-[#66736D]">{task.subtitle}</p>
                     </div>
                   </button>
                 );
@@ -556,7 +586,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
         {/* TASK 4: ADMINISTRATION (Admins & Super Admins Only) */}
         {section === 'admin' && isAdmin && adminData && (
           <div className="space-y-4">
-            <div className="flex flex-wrap gap-1.5 border-b border-[#DEE7E2] pb-3">
+            <div className="flex flex-wrap gap-1.5 border-b border-[#E2E8E4] pb-3">
               {(
                 [
                   {
@@ -567,6 +597,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
                         : 'Exceptions & Declarations',
                     icon: CheckCircle2,
                   },
+                  { id: 'candidates' as const, label: 'Manage Candidates', icon: Vote },
                   { id: 'staff' as const, label: 'Staff & Assignments', icon: Users },
                   { id: 'settings' as const, label: 'Election Settings', icon: Settings },
                   { id: 'live_view' as const, label: 'Live View', icon: BarChart2 },
@@ -579,10 +610,10 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setAdminTab(tab.id)}
-                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
                       active
-                        ? 'border-[#075B43] bg-[#075B43] text-white'
-                        : 'border-[#DEE7E2] bg-white text-[#14251F] hover:border-[#075B43]'
+                        ? 'border-[#123C2D] bg-[#123C2D] text-white'
+                        : 'border-[#E2E8E4] bg-white text-[#202B26] hover:border-[#123C2D]'
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -594,6 +625,14 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
 
             {adminTab === 'exceptions' && (
               <ApproveResultsView
+                snapshot={snapshot}
+                adminData={adminData}
+                onRefresh={onRefresh}
+              />
+            )}
+
+            {adminTab === 'candidates' && (
+              <ManageCandidatesView
                 snapshot={snapshot}
                 adminData={adminData}
                 onRefresh={onRefresh}

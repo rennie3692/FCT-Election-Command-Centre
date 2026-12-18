@@ -17,11 +17,20 @@ import {
   isVerifiedResult,
   validateResultSubmission,
 } from '../src/lib/calculations';
+import {
+  buildCandidateImportPreview,
+  parseCandidateSpreadsheetBuffer,
+  validateHttpsUrl,
+  validatePartyLogoFile,
+  validatePartyLogoUrl,
+} from '../src/lib/candidateImport';
 import { buildWatIsoTimestamp, extractWatDateAndTime } from '../src/lib/fctGeography';
+import { OFFICIAL_INEC_PARTY_LOGOS } from '../src/lib/partyLogos';
 import { compileReportData } from '../src/lib/reports';
 import type {
   AreaCouncil,
   Candidate,
+  Constituency,
   ContestGeographicalAssignment,
   CurrentAcceptedResult,
   DashboardSnapshot,
@@ -591,6 +600,175 @@ async function main() {
     const staffViewCode = fs.readFileSync(path.resolve(process.cwd(), 'src/components/manage/ManageStaffView.tsx'), 'utf8');
     assert.ok(!staffViewCode.includes('Pending approval'), 'ManageStaffView must not show Pending approval');
     assert.ok(!staffViewCode.includes('requested_role_code'), 'ManageStaffView must not reference requested_role_code');
+  });
+
+  await runTest('10. Official INEC 31 Oct 2026 Candidate Integration, Import Preview & Security Guards', async () => {
+    const sqlPath = path.resolve(process.cwd(), 'supabase/migrations/007_official_2027_candidates.sql');
+    const csvPath = path.resolve(process.cwd(), 'supabase/data/inec_2027_fct_official_candidates_2026_10_31.csv');
+    assert.ok(fs.existsSync(sqlPath), '007_official_2027_candidates.sql must exist');
+    assert.ok(fs.existsSync(csvPath), 'inec_2027_fct_official_candidates_2026_10_31.csv must exist');
+
+    const sql = fs.readFileSync(sqlPath, 'utf8');
+    const sqlNoComments = sql.replace(/--.*$/gm, '');
+    assert.ok(sql.includes('BEGIN;') && sql.includes('COMMIT;'), 'Migration 007 must run inside an atomic transaction');
+    assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS public.candidate_audit_history'));
+    assert.ok(sql.includes('GRANT SELECT ON public.candidate_audit_history TO authenticated;'));
+    assert.ok(sql.includes('REVOKE ALL ON public.candidate_audit_history FROM PUBLIC, anon;'));
+    assert.ok(sql.includes('CREATE OR REPLACE FUNCTION public.guard_candidate_integrity()'));
+    assert.ok(sql.includes("candidate_status = 'court_order_pending'"));
+    assert.ok(sql.includes("'party-logos'"));
+    assert.ok(
+      sql.includes("public.has_effective_permission('manage_parties_candidates')"),
+      'Storage policies must reference public.has_effective_permission from Migration 002'
+    );
+    assert.ok(
+      !sqlNoComments.includes('public.has_permission('),
+      'Migration 007 must not call non-existent public.has_permission()'
+    );
+    assert.ok(
+      !/INSERT INTO public\.audit_logs[\s\S]*?NEW\.id::TEXT,\s*\n\s*format/i.test(sqlNoComments),
+      'audit_logs.entity_id is UUID (Migration 001) and must receive NEW.id, not NEW.id::TEXT'
+    );
+    assert.ok(
+      sql.includes("ALTER PUBLICATION supabase_realtime ADD TABLE public.political_parties"),
+      'Migration 007 must ensure political_parties is in supabase_realtime'
+    );
+    assert.ok(
+      sql.includes("ALTER PUBLICATION supabase_realtime ADD TABLE public.candidates"),
+      'Migration 007 must ensure candidates is in supabase_realtime'
+    );
+    assert.ok(
+      sql.includes("COALESCE(MAX(ballot_order), 0) + 100"),
+      'Migration 007 must dynamically offset ballot_order to avoid unique collisions'
+    );
+    assert.equal(
+      (sqlNoComments.match(/\bDO\s+\$\$/g) ?? []).length,
+      (sqlNoComments.match(/\bEND\s+\$\$;/g) ?? []).length,
+      'Every DO $$ block in Migration 007 must close cleanly with END $$;'
+    );
+    assert.ok(!/governorship|state_house_of_assembly/i.test(sqlNoComments));
+
+    // Parse the official CSV dataset via the real spreadsheet importer
+    const csvBuf = fs.readFileSync(csvPath);
+    const arrayBuffer = csvBuf.buffer.slice(csvBuf.byteOffset, csvBuf.byteOffset + csvBuf.byteLength);
+    const rows = await parseCandidateSpreadsheetBuffer(arrayBuffer, 'inec_2027_fct_official_candidates_2026_10_31.csv');
+
+    assert.equal(rows.length, 76, `Expected 76 total rows (75 named + 1 court order), got ${rows.length}`);
+
+    const presRows = rows.filter((r) => r.contestCode === 'FCT-PRES');
+    const senRows = rows.filter((r) => r.contestCode === 'FCT-SEN');
+    const horAbRows = rows.filter((r) => r.contestCode === 'FCT-HOR-AMAC-BWARI');
+    const horAgkkRows = rows.filter((r) => r.contestCode === 'FCT-HOR-AGKK');
+
+    assert.equal(presRows.filter((r) => r.candidateStatus === 'active').length, 18, 'Expected 18 named Presidential tickets');
+    assert.equal(presRows.filter((r) => r.candidateStatus === 'court_order_pending').length, 1, 'Expected 1 Presidential Party A court-order entry');
+    assert.equal(presRows.filter((r) => r.candidateStatus === 'active' && Boolean(r.runningMateName)).length, 18, 'All 18 named Presidential tickets must include running mates');
+    assert.equal(senRows.length, 20, 'Expected 20 FCT Senatorial candidates');
+    assert.equal(horAbRows.length, 21, 'Expected 21 AMAC/Bwari HoR candidates');
+    assert.equal(horAgkkRows.length, 16, 'Expected 16 Abaji/Gwagwalada/Kuje/Kwali HoR candidates');
+
+    const distinctParties = new Set(rows.map((r) => r.partyAbbreviation));
+    assert.equal(distinctParties.size, 21, `Expected 21 distinct political parties, got ${distinctParties.size}`);
+
+    // Verify every single candidate code from CSV exists in Migration 007 SQL
+    for (const r of rows) {
+      assert.ok(sql.includes(`'${r.candidateCode}'`), `Migration 007 missing candidate_code ${r.candidateCode}`);
+    }
+
+    // Verify import preview engine against all 4 official FCT contests
+    const mockConstituencies: Constituency[] = [
+      { id: 'c-pres', environment: 'production', code: 'FCT-PRES', name: 'Federal Capital Territory (Presidential)', category: 'presidential', area_council_id: null, ward_name: null, is_active: true },
+      { id: 'c-sen', environment: 'production', code: 'FCT-SEN', name: 'FCT Senatorial District', category: 'senatorial', area_council_id: null, ward_name: null, is_active: true },
+      { id: 'c-hor-ab', environment: 'production', code: 'FCT-HOR-AMAC-BWARI', name: 'AMAC / Bwari Federal Constituency', category: 'house_of_reps', area_council_id: null, ward_name: null, is_active: true },
+      { id: 'c-hor-agkk', environment: 'production', code: 'FCT-HOR-AGKK', name: 'Abaji / Gwagwalada / Kuje / Kwali Federal Constituency', category: 'house_of_reps', area_council_id: null, ward_name: null, is_active: true },
+    ];
+    const mockContests: ElectoralContest[] = [
+      { id: 'ct-pres', environment: 'production', election_id: 'el-2027', constituency_id: 'c-pres', category: 'presidential', title: 'Presidential Election', ward_name: null, election_date: '2027-01-16', is_enabled: true, is_optional: false, display_order: 1 },
+      { id: 'ct-sen', environment: 'production', election_id: 'el-2027', constituency_id: 'c-sen', category: 'senatorial', title: 'FCT Senatorial Election', ward_name: null, election_date: '2027-01-16', is_enabled: true, is_optional: false, display_order: 2 },
+      { id: 'ct-hor-ab', environment: 'production', election_id: 'el-2027', constituency_id: 'c-hor-ab', category: 'house_of_reps', title: 'House of Representatives — AMAC/Bwari', ward_name: null, election_date: '2027-01-16', is_enabled: true, is_optional: false, display_order: 3 },
+      { id: 'ct-hor-agkk', environment: 'production', election_id: 'el-2027', constituency_id: 'c-hor-agkk', category: 'house_of_reps', title: 'House of Representatives — Abaji/Gwagwalada/Kuje/Kwali', ward_name: null, election_date: '2027-01-16', is_enabled: true, is_optional: false, display_order: 4 },
+    ];
+
+    const initialPreview = buildCandidateImportPreview({
+      rows,
+      contests: mockContests,
+      constituencies: mockConstituencies,
+      parties: [],
+      candidates: [],
+      resultLinkedCandidateIds: new Set(),
+    });
+    assert.equal(initialPreview.errorCount, 0, 'Official INEC CSV must have zero validation errors');
+    assert.equal(initialPreview.createCount, 76, 'All 76 official entries should classify as new on empty DB');
+
+    // Verify result-linked protection blocks silent overwrite on bulk import
+    const apcParty: PoliticalParty = {
+      id: 'p-apc', environment: 'production', name: 'All Progressives Congress', abbreviation: 'APC', logo_url: null, color_hex: '#1F4D3A', ballot_order: 6, is_active: true,
+    };
+    const existingApc: Candidate = {
+      id: 'cand-pres-apc', environment: 'production', contest_id: 'ct-pres', party_id: 'p-apc', candidate_code: 'INEC-2027-PRES-APC', full_name: 'EXISTING LINKED NAME', running_mate_name: 'EXISTING RM', candidate_status: 'active', is_eligible: true, is_active: true,
+    };
+    const protectedPreview = buildCandidateImportPreview({
+      rows: [rows.find((r) => r.candidateCode === 'INEC-2027-PRES-APC')!],
+      contests: mockContests,
+      constituencies: mockConstituencies,
+      parties: [apcParty],
+      candidates: [existingApc],
+      resultLinkedCandidateIds: new Set(['cand-pres-apc']),
+    });
+    assert.equal(protectedPreview.blockedCount, 1, 'Candidate linked to results must be blocked from silent bulk overwrite');
+    assert.equal(protectedPreview.updateCount, 0);
+
+    // Verify court_order_pending is excluded from standings/vote math but exposed transparently in unresolvedCandidates
+    const accordParty: PoliticalParty = {
+      id: 'p-a', environment: 'production', name: 'Accord', abbreviation: 'A', logo_url: null, color_hex: '#334155', ballot_order: 1, is_active: true,
+    };
+    const courtOrderCand: Candidate = {
+      id: 'cand-pres-a', environment: 'production', contest_id: 'ct-pres', party_id: 'p-a', candidate_code: 'INEC-2027-PRES-A', full_name: 'Candidate Withheld (Court Order)', running_mate_name: null, candidate_status: 'court_order_pending', is_eligible: false, is_active: true, official_remarks: 'COURT ORDER',
+    };
+    const presAggWithCourtOrder = calculateContestAggregate({
+      contest: presContest,
+      areaCouncils: councils,
+      contestGeoAssignments: geoAssignments,
+      parties: [accordParty, ...parties],
+      candidates: [courtOrderCand, ...candidates],
+      registeredVoters,
+      currentResults: [makeResult('ac-amac', [1000, 500, 500], 50, 2100, 500000)],
+      declarations: [],
+    });
+    assert.equal(presAggWithCourtOrder.standings.length, 3, 'Unresolved court-order candidate must NOT enter eligible vote standings');
+    assert.equal(presAggWithCourtOrder.unresolvedCandidates.length, 1, 'Unresolved court-order candidate must appear in unresolvedCandidates notice');
+    assert.equal(presAggWithCourtOrder.unresolvedCandidates[0].partyAbbreviation, 'A');
+
+    // Verify all 21 official INEC party logo raster binaries exist, match SQL, and have valid PNG/JPEG/WEBP magic bytes
+    const logoEntries = Object.entries(OFFICIAL_INEC_PARTY_LOGOS);
+    assert.equal(logoEntries.length, 21, 'All 21 official INEC political parties must have verified bundled logos');
+    for (const [abbr, relPath] of logoEntries) {
+      assert.ok(distinctParties.has(abbr), `Unexpected party abbreviation ${abbr} in OFFICIAL_INEC_PARTY_LOGOS`);
+      assert.ok(sql.includes(`'${relPath}'`), `Migration 007 must reference verified logo path ${relPath} for ${abbr}`);
+      assert.equal(validatePartyLogoUrl(relPath), relPath, `Verified bundled logo path ${relPath} must pass validator`);
+      const diskPath = path.resolve(process.cwd(), 'public', relPath.replace(/^\//, ''));
+      assert.ok(fs.existsSync(diskPath), `Bundled party logo file missing on disk: ${diskPath}`);
+      const buf = fs.readFileSync(diskPath);
+      assert.ok(buf.length > 500 && buf.length <= 2 * 1024 * 1024, `Logo ${relPath} size out of valid bounds (${buf.length} bytes)`);
+      const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+      const isJpg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+      const isWebp = buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP';
+      assert.ok(isPng || isJpg || isWebp, `Logo ${relPath} does not have valid PNG/JPEG/WEBP magic bytes`);
+    }
+
+    // Verify URL & party logo upload security guards
+    assert.equal(validateHttpsUrl('https://inecnigeria.org/doc.pdf'), 'https://inecnigeria.org/doc.pdf');
+    assert.equal(validatePartyLogoUrl('/party-logos/apc.jpg'), '/party-logos/apc.jpg');
+    assert.equal(validatePartyLogoUrl('https://cdn.example.org/logo.png'), 'https://cdn.example.org/logo.png');
+    assert.throws(() => validatePartyLogoUrl('/party-logos/../secret.png'));
+    assert.throws(() => validatePartyLogoUrl('/party-logos/evil.svg'));
+    assert.throws(() => validatePartyLogoUrl('//evil.example.com/logo.png'));
+    assert.throws(() => validateHttpsUrl('javascript:alert(1)'));
+    assert.throws(() => validateHttpsUrl('data:text/html,<script>alert(1)</script>'));
+    assert.throws(() => validateHttpsUrl('http://insecure.example.com/logo.png'));
+    assert.ok(validatePartyLogoFile({ name: 'evil.svg', type: 'image/svg+xml', size: 1200 }) !== null, 'SVG uploads must be blocked');
+    assert.ok(validatePartyLogoFile({ name: 'huge.png', type: 'image/png', size: 3 * 1024 * 1024 }) !== null, 'Files > 2 MB must be blocked');
+    assert.equal(validatePartyLogoFile({ name: 'apc.png', type: 'image/png', size: 120000 }), null, 'Valid PNG under 2 MB must pass');
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

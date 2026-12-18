@@ -70,23 +70,23 @@ function parseNonNegInt(val: string): number {
 function friendlySubmissionStatus(status: string): { label: string; cls: string } {
   switch (status) {
     case 'accepted':
-      return { label: 'Published', cls: 'text-[#16845B]' };
+      return { label: 'Published', cls: 'text-[#247A52]' };
     case 'superseded':
-      return { label: 'Superseded', cls: 'text-[#64766D]' };
+      return { label: 'Superseded', cls: 'text-[#66736D]' };
     case 'pending_correction_approval':
-      return { label: 'Correction pending', cls: 'text-[#D97706]' };
+      return { label: 'Correction pending', cls: 'text-[#B45309]' };
     case 'conflict_pending':
-      return { label: 'Conflict review', cls: 'text-[#D97706]' };
+      return { label: 'Conflict review', cls: 'text-[#B45309]' };
     case 'pending_approval':
-      return { label: 'Pending review', cls: 'text-[#D97706]' };
+      return { label: 'Pending review', cls: 'text-[#B45309]' };
     case 'returned_for_correction':
-      return { label: 'Returned', cls: 'text-[#D97706]' };
+      return { label: 'Returned', cls: 'text-[#B45309]' };
     case 'flagged_inconsistent':
       return { label: 'Flagged inconsistent', cls: 'text-[#DC2626]' };
     case 'rejected':
       return { label: 'Rejected', cls: 'text-[#DC2626]' };
     default:
-      return { label: status, cls: 'text-[#64766D]' };
+      return { label: status, cls: 'text-[#66736D]' };
   }
 }
 
@@ -301,6 +301,17 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
       .filter((x): x is { candidate: typeof x.candidate; party: NonNullable<typeof x.party> } => Boolean(x.party))
       .sort((a, b) => a.party.ballot_order - b.party.ballot_order);
   }, [selectedContestId, snapshot.candidates, snapshot.parties]);
+
+  const unresolvedCourtOrderCount = useMemo(() => {
+    if (!selectedContestId) return 0;
+    return snapshot.candidates.filter(
+      (c) =>
+        c.contest_id === selectedContestId &&
+        c.is_active &&
+        !c.is_eligible &&
+        c.candidate_status === 'court_order_pending'
+    ).length;
+  }, [selectedContestId, snapshot.candidates]);
 
   const validation = useMemo(() => {
     if (!form) return null;
@@ -541,15 +552,15 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
     <div className="mx-auto max-w-3xl space-y-4">
       {/* Compact Mode Toggle: Submit vs History */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-[#DEE7E2] bg-white p-0.5 text-[13px]">
+        <div className="inline-flex rounded-xl border border-[#E2E8EE] bg-white p-1 text-[13px]">
           {canSubmit && (
             <button
               type="button"
               onClick={() => setActiveView('submit')}
-              className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+              className={`min-h-[44px] rounded-lg px-3.5 font-medium transition-colors ${
                 activeView === 'submit'
-                  ? 'bg-[#075B43] text-white'
-                  : 'text-[#64766D] hover:text-[#14251F]'
+                  ? 'bg-[#14532D] text-white'
+                  : 'text-[#5C6E66] hover:text-[#172B24]'
               }`}
             >
               Submit results
@@ -558,10 +569,10 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => setActiveView('history')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 font-medium transition-colors ${
               activeView === 'history'
-                ? 'bg-[#075B43] text-white'
-                : 'text-[#64766D] hover:text-[#14251F]'
+                ? 'bg-[#14532D] text-white'
+                : 'text-[#5C6E66] hover:text-[#172B24]'
             }`}
           >
             <History className="h-3.5 w-3.5" aria-hidden="true" />
@@ -579,7 +590,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
             type="button"
             disabled={syncing}
             onClick={() => void handleSyncNow()}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#075B43] bg-white px-3 text-[12px] font-medium text-[#075B43] hover:bg-[#F6F8F7] disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#14532D] bg-white px-3.5 text-[12px] font-medium text-[#14532D] hover:bg-[#F4F6F8] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
             <span>Sync {pendingQueueCount} queued</span>
@@ -590,9 +601,9 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
       {!isOnline && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-[10px] border border-[#D97706]/40 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-950"
+          className="flex items-center gap-2.5 rounded-lg border border-[#B45309]/40 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-950"
         >
-          <CloudOff className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+          <CloudOff className="h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
           <span>Offline — submissions are queued locally and sync automatically when online.</span>
         </div>
       )}
@@ -600,16 +611,16 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
       {feedback && (
         <div
           role={feedback.type === 'error' ? 'alert' : 'status'}
-          className={`flex items-start gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-[13px] font-medium ${
+          className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-[13px] font-medium ${
             feedback.type === 'error'
               ? 'border-[#DC2626]/30 bg-red-50 text-[#DC2626]'
               : feedback.type === 'warning'
-                ? 'border-[#D97706]/40 bg-amber-50 text-amber-950'
-                : 'border-[#16845B]/35 bg-white text-[#075B43]'
+                ? 'border-[#B45309]/40 bg-amber-50 text-amber-950'
+                : 'border-[#247A52]/35 bg-white text-[#123C2D]'
           }`}
         >
           {feedback.type === 'success' ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#16845B]" aria-hidden="true" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#247A52]" aria-hidden="true" />
           ) : (
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           )}
@@ -622,17 +633,17 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
       {/* ================================================================= */}
       {activeView === 'submit' && (
         authorisedCouncils.length === 0 ? (
-          <div className="rounded-[10px] border border-[#D97706]/40 bg-white p-5 text-[14px] text-[#64766D]">
+          <div className="rounded-lg border border-[#B45309]/40 bg-white p-5 text-[14px] text-[#66736D]">
             No Area Council assigned to your account yet. Ask an administrator to assign your council.
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* 1. Election & Area Council */}
-            <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4">
-              <h1 className="text-[17px] font-semibold text-[#14251F]">Submit Area Council results</h1>
+            <section className="rounded-lg border border-[#E2E8E4] bg-white p-4">
+              <h1 className="text-[17px] font-semibold text-[#202B26]">Submit Area Council results</h1>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="entry-contest" className="block text-[12px] font-medium text-[#64766D]">
+                  <label htmlFor="entry-contest" className="block text-[12px] font-medium text-[#66736D]">
                     Election
                   </label>
                   <select
@@ -642,7 +653,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                       setSelectedContestId(e.target.value);
                       setFeedback(null);
                     }}
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] font-medium text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] font-medium text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                   >
                     {availableContests.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -653,7 +664,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="entry-council" className="block text-[12px] font-medium text-[#64766D]">
+                  <label htmlFor="entry-council" className="block text-[12px] font-medium text-[#66736D]">
                     Area council
                   </label>
                   <select
@@ -664,7 +675,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                       setFeedback(null);
                     }}
                     disabled={councilsForSelectedContest.length <= 1}
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] font-medium text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7]"
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] font-medium text-[#202B26] focus:border-[#123C2D] focus:outline-none disabled:bg-[#F5F7F6]"
                   >
                     {councilsForSelectedContest.map((ac) => (
                       <option key={ac.id} value={ac.id}>
@@ -676,7 +687,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
               </div>
 
               {preloadNote && (
-                <p className="mt-2.5 text-[12px] text-[#64766D]">{preloadNote}</p>
+                <p className="mt-2.5 text-[12px] text-[#66736D]">{preloadNote}</p>
               )}
 
               {prevAccepted?.is_locked && (
@@ -690,20 +701,20 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
             {form && validation && (
               <>
                 {/* 2. Party Vote Counts */}
-                <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4">
+                <section className="rounded-lg border border-[#E2E8E4] bg-white p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-[15px] font-semibold text-[#14251F]">Party votes</h2>
-                    <span className="font-data text-[12px] font-medium text-[#075B43]">
+                    <h2 className="text-[15px] font-semibold text-[#202B26]">Party votes</h2>
+                    <span className="font-data text-[12px] font-medium text-[#123C2D]">
                       Sum: {formatVoteNumber(validation.calculatedValidVotes)}
                     </span>
                   </div>
 
                   {contestCandidates.length === 0 ? (
-                    <p className="mt-3 text-[13px] text-[#64766D]">
+                    <p className="mt-3 text-[13px] text-[#66736D]">
                       No candidates configured for this election yet.
                     </p>
                   ) : (
-                    <div className="mt-3 divide-y divide-[#DEE7E2] rounded-lg border border-[#DEE7E2]">
+                    <div className="mt-3 divide-y divide-[#E2E8E4] rounded-lg border border-[#E2E8E4]">
                       {contestCandidates.map(({ candidate, party }) => {
                         const votesNum = parseNonNegInt(form.partyVotes[candidate.id] ?? '0');
                         const pct =
@@ -728,15 +739,20 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                               />
                               <div className="min-w-0">
                                 <div className="flex items-baseline gap-1.5">
-                                  <span className="text-[13px] font-semibold text-[#075B43]">
+                                  <span className="text-[13px] font-semibold text-[#123C2D]">
                                     {party.abbreviation}
                                   </span>
-                                  <span className="truncate text-[13px] font-medium text-[#14251F]">
+                                  <span className="truncate text-[13px] font-medium text-[#202B26]">
                                     {candidate.full_name}
                                   </span>
                                 </div>
+                                {candidate.running_mate_name && (
+                                  <div className="truncate text-[11px] text-[#66736D]">
+                                    Running mate: {candidate.running_mate_name}
+                                  </div>
+                                )}
                                 {pct !== null && (
-                                  <div className="font-data text-[11px] text-[#64766D]">
+                                  <div className="font-data text-[11px] text-[#66736D]">
                                     {formatPercent(pct)}
                                   </div>
                                 )}
@@ -761,22 +777,28 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                                     : prev
                                 );
                               }}
-                              className="font-data min-h-[40px] w-28 shrink-0 rounded-lg border border-[#DEE7E2] bg-white px-2.5 text-right text-[14px] font-semibold text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7]"
+                              className="font-data min-h-[44px] w-24 shrink-0 rounded-lg border border-[#E2E8EE] bg-white px-2.5 text-right text-[14px] font-semibold text-[#172B24] focus:border-[#14532D] focus:outline-none disabled:bg-[#F4F6F8] sm:w-28"
                             />
                           </div>
                         );
                       })}
                     </div>
                   )}
+
+                  {unresolvedCourtOrderCount > 0 && (
+                    <p className="mt-2.5 text-[12px] text-[#66736D]">
+                      Note: {unresolvedCourtOrderCount} party {unresolvedCourtOrderCount === 1 ? 'entry is' : 'entries are'} withheld under an INEC court order and excluded from vote entry until resolved.
+                    </p>
+                  )}
                 </section>
 
                 {/* 3. Election Statistics */}
-                <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4">
-                  <h2 className="text-[15px] font-semibold text-[#14251F]">Election statistics</h2>
+                <section className="rounded-lg border border-[#E2E8E4] bg-white p-4">
+                  <h2 className="text-[15px] font-semibold text-[#202B26]">Election statistics</h2>
 
                   <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                      <label htmlFor="stat-reg" className="block text-[12px] font-medium text-[#64766D]">
+                      <label htmlFor="stat-reg" className="block text-[12px] font-medium text-[#66736D]">
                         Registered voters
                       </label>
                       <input
@@ -789,12 +811,12 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                         onChange={(e) =>
                           setForm((p) => (p ? { ...p, registeredVoters: sanitizeDigits(e.target.value) } : p))
                         }
-                        className="font-data mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] font-semibold text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7] disabled:text-[#64766D]"
+                        className="font-data mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] font-semibold text-[#202B26] focus:border-[#123C2D] focus:outline-none disabled:bg-[#F5F7F6] disabled:text-[#66736D]"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="stat-acc" className="block text-[12px] font-medium text-[#64766D]">
+                      <label htmlFor="stat-acc" className="block text-[12px] font-medium text-[#66736D]">
                         Accredited voters
                       </label>
                       <input
@@ -808,13 +830,13 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                         onChange={(e) =>
                           setForm((p) => (p ? { ...p, accreditedVoters: sanitizeDigits(e.target.value) } : p))
                         }
-                        className="font-data mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] font-semibold text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7]"
+                        className="font-data mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] font-semibold text-[#202B26] focus:border-[#123C2D] focus:outline-none disabled:bg-[#F5F7F6]"
                       />
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between gap-1">
-                        <label htmlFor="stat-valid" className="text-[12px] font-medium text-[#64766D]">
+                        <label htmlFor="stat-valid" className="text-[12px] font-medium text-[#66736D]">
                           Valid votes
                         </label>
                         {validation.calculatedValidVotes > 0 &&
@@ -828,7 +850,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                                     : p
                                 )
                               }
-                              className="text-[11px] font-medium text-[#075B43] hover:underline"
+                              className="text-[11px] font-medium text-[#123C2D] hover:underline"
                             >
                               Use sum
                             </button>
@@ -845,12 +867,12 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                         onChange={(e) =>
                           setForm((p) => (p ? { ...p, manualValidVotes: sanitizeDigits(e.target.value) } : p))
                         }
-                        className="font-data mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] font-semibold text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7]"
+                        className="font-data mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] font-semibold text-[#202B26] focus:border-[#123C2D] focus:outline-none disabled:bg-[#F5F7F6]"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="stat-rej" className="block text-[12px] font-medium text-[#64766D]">
+                      <label htmlFor="stat-rej" className="block text-[12px] font-medium text-[#66736D]">
                         Rejected ballots
                       </label>
                       <input
@@ -864,13 +886,13 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                         onChange={(e) =>
                           setForm((p) => (p ? { ...p, rejectedBallots: sanitizeDigits(e.target.value) } : p))
                         }
-                        className="font-data mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] font-semibold text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7]"
+                        className="font-data mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] font-semibold text-[#202B26] focus:border-[#123C2D] focus:outline-none disabled:bg-[#F5F7F6]"
                       />
                     </div>
 
                     <div className="col-span-2 sm:col-span-2">
                       <div className="flex items-center justify-between gap-1">
-                        <label htmlFor="stat-cast" className="text-[12px] font-medium text-[#64766D]">
+                        <label htmlFor="stat-cast" className="text-[12px] font-medium text-[#66736D]">
                           Total votes cast
                         </label>
                         {parseNonNegInt(form.manualValidVotes) + parseNonNegInt(form.rejectedBallots) > 0 &&
@@ -891,7 +913,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                                     : p
                                 )
                               }
-                              className="text-[11px] font-medium text-[#075B43] hover:underline"
+                              className="text-[11px] font-medium text-[#123C2D] hover:underline"
                             >
                               Auto-sum
                             </button>
@@ -908,14 +930,14 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                         onChange={(e) =>
                           setForm((p) => (p ? { ...p, totalVotesCast: sanitizeDigits(e.target.value) } : p))
                         }
-                        className="font-data mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] font-semibold text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7]"
+                        className="font-data mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] font-semibold text-[#202B26] focus:border-[#123C2D] focus:outline-none disabled:bg-[#F5F7F6]"
                       />
                     </div>
                   </div>
 
                   {/* Reporting status */}
-                  <div className="mt-4 border-t border-[#DEE7E2] pt-3.5">
-                    <span className="block text-[12px] font-medium text-[#64766D]">Reporting status</span>
+                  <div className="mt-4 border-t border-[#E2E8E4] pt-3.5">
+                    <span className="block text-[12px] font-medium text-[#66736D]">Reporting status</span>
                     <div className="mt-2 grid grid-cols-3 gap-2">
                       {(
                         [
@@ -931,12 +953,12 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                           onClick={() =>
                             setForm((p) => (p ? { ...p, reportingStatus: opt.id } : p))
                           }
-                          className={`min-h-[40px] rounded-lg border text-[13px] font-medium transition-colors ${
+                          className={`min-h-[44px] rounded-lg border text-[13px] font-medium transition-colors ${
                             form.reportingStatus === opt.id
                               ? opt.id === 'disputed'
-                                ? 'border-[#DC2626] bg-red-50 text-[#DC2626]'
-                                : 'border-[#075B43] bg-[#075B43] text-white'
-                              : 'border-[#DEE7E2] bg-white text-[#14251F] hover:border-[#075B43]'
+                                ? 'border-[#D62828] bg-red-50 text-[#D62828]'
+                                : 'border-[#14532D] bg-[#14532D] text-white'
+                              : 'border-[#E2E8EE] bg-white text-[#172B24] hover:border-[#14532D]'
                           }`}
                         >
                           {opt.label}
@@ -947,7 +969,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
 
                   {/* Mandatory downward correction reason */}
                   {validation.isDownwardCorrection && (
-                    <div className="mt-3.5 rounded-lg border border-[#D97706]/40 bg-amber-50 p-3">
+                    <div className="mt-3.5 rounded-lg border border-[#B45309]/40 bg-amber-50 p-3">
                       <label htmlFor="correction-reason" className="block text-[12px] font-semibold text-amber-950">
                         Reason for downward correction (required — sent for administrator approval)
                       </label>
@@ -960,7 +982,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                           setForm((p) => (p ? { ...p, correctionReason: e.target.value } : p))
                         }
                         placeholder="Explain why figures decreased from the previous accepted report..."
-                        className="mt-1.5 w-full rounded-lg border border-[#D97706]/40 bg-white px-3 py-2 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                        className="mt-1.5 w-full rounded-lg border border-[#B45309]/40 bg-white px-3 py-2 text-[13px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                       />
                     </div>
                   )}
@@ -982,21 +1004,21 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                 </section>
 
                 {/* 4. Action Buttons */}
-                <div className="flex flex-wrap items-center justify-end gap-2.5">
+                <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-end">
                   <button
                     type="button"
                     disabled={submitting || Boolean(prevAccepted?.is_locked)}
                     onClick={() => void handleSaveDraft()}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#DEE7E2] bg-white px-4 text-[14px] font-medium text-[#14251F] hover:border-[#075B43] disabled:opacity-50"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#E2E8EE] bg-white px-4 text-[14px] font-medium text-[#172B24] hover:border-[#14532D] disabled:opacity-50 sm:w-auto"
                   >
-                    <Save className="h-4 w-4 text-[#075B43]" aria-hidden="true" />
+                    <Save className="h-4 w-4 text-[#14532D]" aria-hidden="true" />
                     <span>Save draft</span>
                   </button>
 
                   <button
                     type="submit"
                     disabled={submitting || Boolean(prevAccepted?.is_locked) || contestCandidates.length === 0}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#075B43] px-5 text-[14px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#14532D] px-5 text-[14px] font-medium text-white hover:bg-[#0F3F22] disabled:opacity-50 sm:w-auto"
                   >
                     <Send className="h-4 w-4" aria-hidden="true" />
                     <span>{submitting ? 'Submitting...' : 'Submit results'}</span>
@@ -1007,39 +1029,39 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
 
             {/* Primary Officer Backup Activation (progressive disclosure) */}
             {isPrimaryForSelected && (
-              <div className="rounded-[10px] border border-[#DEE7E2] bg-white">
+              <div className="rounded-lg border border-[#E2E8E4] bg-white">
                 <button
                   type="button"
                   onClick={() => setShowBackupPanel((v) => !v)}
-                  className="flex w-full items-center justify-between px-4 py-3 text-[13px] font-medium text-[#14251F]"
+                  className="flex w-full items-center justify-between px-4 py-3 text-[13px] font-medium text-[#202B26]"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <UserCheck className="h-4 w-4 text-[#075B43]" aria-hidden="true" />
+                    <UserCheck className="h-4 w-4 text-[#123C2D]" aria-hidden="true" />
                     <span>Activate backup officer</span>
                   </span>
                   {showBackupPanel ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                 </button>
                 {showBackupPanel && (
-                  <div className="border-t border-[#DEE7E2] p-4 space-y-2.5">
+                  <div className="border-t border-[#E2E8E4] p-4 space-y-2.5">
                     <input
                       type="text"
                       value={backupUserId}
                       onChange={(e) => setBackupUserId(e.target.value)}
                       placeholder="Backup officer user ID"
-                      className="min-h-[40px] w-full rounded-lg border border-[#DEE7E2] px-3 text-[13px]"
+                      className="min-h-[40px] w-full rounded-lg border border-[#E2E8E4] px-3 text-[13px]"
                     />
                     <input
                       type="text"
                       value={backupReason}
                       onChange={(e) => setBackupReason(e.target.value)}
                       placeholder="Reason for activation"
-                      className="min-h-[40px] w-full rounded-lg border border-[#DEE7E2] px-3 text-[13px]"
+                      className="min-h-[40px] w-full rounded-lg border border-[#E2E8E4] px-3 text-[13px]"
                     />
                     <button
                       type="button"
                       disabled={activatingBackup || !backupUserId.trim()}
                       onClick={(e) => void handleActivateBackup(e)}
-                      className="min-h-[38px] rounded-lg bg-[#075B43] px-3.5 text-[13px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+                      className="min-h-[38px] rounded-lg bg-[#123C2D] px-3.5 text-[13px] font-medium text-white hover:bg-[#0D2C21] disabled:opacity-50"
                     >
                       {activatingBackup ? 'Activating...' : 'Activate backup'}
                     </button>
@@ -1058,15 +1080,15 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
         <div className="space-y-4">
           {/* Saved Drafts & Offline Queue */}
           {(drafts.length > 0 || queue.length > 0) && (
-            <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 space-y-3">
+            <section className="rounded-lg border border-[#E2E8E4] bg-white p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[15px] font-semibold text-[#14251F]">Local drafts &amp; offline queue</h2>
+                <h2 className="text-[15px] font-semibold text-[#202B26]">Local drafts &amp; offline queue</h2>
                 {pendingQueueCount > 0 && isOnline && (
                   <button
                     type="button"
                     disabled={syncing}
                     onClick={() => void handleSyncNow()}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#075B43] px-3 text-[12px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#123C2D] px-3 text-[12px] font-medium text-white hover:bg-[#0D2C21] disabled:opacity-50"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
                     <span>Sync now</span>
@@ -1075,14 +1097,14 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
               </div>
 
               {drafts.length > 0 && (
-                <div className="divide-y divide-[#DEE7E2] rounded-lg border border-[#DEE7E2]">
+                <div className="divide-y divide-[#E2E8E4] rounded-lg border border-[#E2E8E4]">
                   {drafts.map((d) => (
                     <div key={d.key} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]">
                       <div className="min-w-0">
-                        <div className="truncate font-medium text-[#14251F]">
+                        <div className="truncate font-medium text-[#202B26]">
                           {d.areaCouncilName} · {d.contestTitle}
                         </div>
-                        <div className="text-[12px] text-[#64766D]">
+                        <div className="text-[12px] text-[#66736D]">
                           Draft saved {new Date(d.savedAt).toLocaleString('en-NG')}
                         </div>
                       </div>
@@ -1090,7 +1112,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => handleResumeDraft(d)}
-                          className="min-h-[34px] rounded-lg border border-[#075B43] px-2.5 text-[12px] font-medium text-[#075B43]"
+                          className="min-h-[34px] rounded-lg border border-[#123C2D] px-2.5 text-[12px] font-medium text-[#123C2D]"
                         >
                           Resume
                         </button>
@@ -1101,7 +1123,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                             await refreshLocalStores();
                           }}
                           aria-label="Delete draft"
-                          className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg text-[#64766D] hover:text-[#DC2626]"
+                          className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg text-[#66736D] hover:text-[#DC2626]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1112,14 +1134,14 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
               )}
 
               {queue.length > 0 && (
-                <div className="divide-y divide-[#DEE7E2] rounded-lg border border-[#DEE7E2]">
+                <div className="divide-y divide-[#E2E8E4] rounded-lg border border-[#E2E8E4]">
                   {queue.map((q) => (
                     <div key={q.clientSubmissionId} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]">
                       <div className="min-w-0">
-                        <div className="truncate font-medium text-[#14251F]">
+                        <div className="truncate font-medium text-[#202B26]">
                           {q.areaCouncilName} · {q.contestTitle}
                         </div>
-                        <div className="text-[12px] text-[#64766D]">
+                        <div className="text-[12px] text-[#66736D]">
                           {q.syncState} · {q.serverMessage}
                         </div>
                       </div>
@@ -1130,7 +1152,7 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
                             await removeQueuedSubmission(q.clientSubmissionId);
                             await refreshLocalStores();
                           }}
-                          className="text-[12px] text-[#64766D] hover:text-[#14251F]"
+                          className="text-[12px] text-[#66736D] hover:text-[#202B26]"
                         >
                           Clear
                         </button>
@@ -1143,37 +1165,37 @@ export const ResultEntryWorkspace: React.FC<ResultEntryWorkspaceProps> = ({
           )}
 
           {/* Recorded Submissions */}
-          <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4">
-            <h2 className="text-[15px] font-semibold text-[#14251F]">Submission history</h2>
+          <section className="rounded-lg border border-[#E2E8E4] bg-white p-4">
+            <h2 className="text-[15px] font-semibold text-[#202B26]">Submission history</h2>
             {historySubmissions.length === 0 ? (
-              <p className="mt-3 text-[13px] text-[#64766D]">No submissions recorded yet.</p>
+              <p className="mt-3 text-[13px] text-[#66736D]">No submissions recorded yet.</p>
             ) : (
-              <div className="mt-3 divide-y divide-[#DEE7E2]">
+              <div className="mt-3 divide-y divide-[#E2E8E4]">
                 {historySubmissions.map((sub) => {
                   const st = friendlySubmissionStatus(sub.status);
                   return (
                     <div key={sub.id} className="py-3 text-[13px]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="font-medium text-[#14251F]">
+                        <div className="font-medium text-[#202B26]">
                           {councilNameById.get(sub.area_council_id) ?? 'Council'} ·{' '}
                           {contestTitleById.get(sub.contest_id) ?? 'Contest'}
-                          <span className="font-data ml-1.5 text-[12px] font-normal text-[#64766D]">
+                          <span className="font-data ml-1.5 text-[12px] font-normal text-[#66736D]">
                             v{sub.submission_version}
                           </span>
                         </div>
                         <span className={`text-[12px] font-semibold ${st.cls}`}>{st.label}</span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#64766D]">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#66736D]">
                         <span className="font-data">
-                          Valid: <strong className="text-[#14251F]">{formatVoteNumber(sub.calculated_valid_votes)}</strong>
+                          Valid: <strong className="text-[#202B26]">{formatVoteNumber(sub.calculated_valid_votes)}</strong>
                         </span>
                         <span className="font-data">
-                          Cast: <strong className="text-[#14251F]">{formatVoteNumber(sub.total_votes_cast)}</strong>
+                          Cast: <strong className="text-[#202B26]">{formatVoteNumber(sub.total_votes_cast)}</strong>
                         </span>
                         <span>{new Date(sub.submitted_at || sub.created_at).toLocaleString('en-NG')}</span>
                       </div>
                       {sub.review_note && (
-                        <p className="mt-1 text-[12px] text-[#D97706]">Note: {sub.review_note}</p>
+                        <p className="mt-1 text-[12px] text-[#B45309]">Note: {sub.review_note}</p>
                       )}
                     </div>
                   );

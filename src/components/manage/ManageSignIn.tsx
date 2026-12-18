@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, KeyRound, Lock, LogOut, MailCheck, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, KeyRound, Lock, LogOut, MailCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { bootstrapInitialSuperAdminApi, fetchBootstrapStatus } from '../../lib/api';
 import { formatUserFriendlyError } from '../../lib/feedback';
@@ -254,25 +254,29 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
         ? 'Register as a Data Entry Officer.'
         : view === 'forgot'
           ? 'Enter your email to receive a reset link.'
-          : 'FCT Election Command Centre';
+          : 'FCT Election Command Centre · APC Support Group Initiative';
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F8F7] px-4 py-8">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F6F8] px-4 py-8">
       <div className="w-full max-w-sm space-y-4">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#DEE7E2] bg-white text-[#075B43]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-[#E2E8EE] bg-white p-1 shadow-[0_1px_2px_rgba(23,43,36,0.05)]">
             {isPasswordRecovery || view === 'forgot' ? (
-              <KeyRound className="h-5 w-5" aria-hidden="true" />
+              <KeyRound className="h-5 w-5 text-[#14532D]" aria-hidden="true" />
             ) : view === 'signup' || view === 'initial_admin' ? (
-              <UserPlus className="h-5 w-5" aria-hidden="true" />
+              <UserPlus className="h-5 w-5 text-[#14532D]" aria-hidden="true" />
             ) : (
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              <img
+                src="/party-logos/apc.jpg"
+                alt="APC official logo"
+                className="h-full w-full object-contain"
+              />
             )}
           </div>
-          <h1 className="mt-3 text-[22px] font-semibold tracking-tight text-[#14251F]">
+          <h1 className="mt-3 text-[21px] font-semibold tracking-tight text-[#172B24]">
             {headerTitle}
           </h1>
-          <p className="mt-1 text-[13px] text-[#64766D]">{headerSubtitle}</p>
+          <p className="mt-1 text-[13px] text-[#5C6E66]">{headerSubtitle}</p>
         </div>
 
         {timeoutNotice && (
@@ -302,9 +306,9 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
         {successMsg && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-[10px] border border-[#16845B]/35 bg-white px-3.5 py-2.5 text-[13px] font-medium text-[#075B43]"
+            className="flex items-start gap-2 rounded-[10px] border border-[#247A52]/35 bg-white px-3.5 py-2.5 text-[13px] font-medium text-[#123C2D]"
           >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#16845B]" aria-hidden="true" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#247A52]" aria-hidden="true" />
             <span>{successMsg}</span>
           </div>
         )}
@@ -313,10 +317,10 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
         {isPasswordRecovery ? (
           <form
             onSubmit={handleUpdateRecoveredPassword}
-            className="space-y-3.5 rounded-[10px] border border-[#DEE7E2] bg-white p-5"
+            className="space-y-3.5 rounded-[10px] border border-[#E2E8E4] bg-white p-5"
           >
             <div>
-              <label htmlFor="recovery-pwd" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="recovery-pwd" className="block text-[12px] font-medium text-[#66736D]">
                 New password (8+ characters)
               </label>
               <input
@@ -327,12 +331,12 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="recovery-pwd-confirm" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="recovery-pwd-confirm" className="block text-[12px] font-medium text-[#66736D]">
                 Confirm new password
               </label>
               <input
@@ -343,7 +347,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 autoComplete="new-password"
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
@@ -359,25 +363,25 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
             <button
               type="submit"
               disabled={busy}
-              className="min-h-[42px] w-full rounded-lg bg-[#075B43] px-4 text-[14px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-lg bg-[#14532D] px-4 text-[14px] font-medium text-white hover:bg-[#0F3F22] disabled:opacity-50"
             >
               {busy ? 'Updating...' : 'Update password'}
             </button>
           </form>
         ) : profile && !isApprovedStaff ? (
           /* Deactivated account screen */
-          <div className="space-y-3 rounded-[10px] border border-[#DEE7E2] bg-white p-5 text-center">
+          <div className="space-y-3 rounded-[10px] border border-[#E2E8E4] bg-white p-5 text-center">
             <Lock className="mx-auto h-6 w-6 text-[#D97706]" aria-hidden="true" />
             <div>
-              <h2 className="text-[16px] font-semibold text-[#14251F]">Account deactivated</h2>
-              <p className="mt-1 text-[13px] text-[#64766D]">
-                Signed in as <strong className="text-[#14251F]">{profile.email}</strong>. Contact an administrator to restore access.
+              <h2 className="text-[16px] font-semibold text-[#202B26]">Account deactivated</h2>
+              <p className="mt-1 text-[13px] text-[#66736D]">
+                Signed in as <strong className="text-[#202B26]">{profile.email}</strong>. Contact an administrator to restore access.
               </p>
             </div>
             <button
               type="button"
               onClick={() => void signOut()}
-              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-[#DEE7E2] bg-white px-4 text-[14px] font-medium text-[#14251F] hover:bg-[#F6F8F7]"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#E2E8E4] bg-white px-4 text-[14px] font-medium text-[#202B26] hover:bg-[#F5F7F6]"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>Sign out</span>
@@ -387,10 +391,10 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
           /* One-time Initial Super Administrator Setup */
           <form
             onSubmit={handleInitialAdminSetup}
-            className="space-y-3.5 rounded-[10px] border border-[#DEE7E2] bg-white p-5"
+            className="space-y-3.5 rounded-[10px] border border-[#E2E8E4] bg-white p-5"
           >
             <div>
-              <label htmlFor="init-name" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="init-name" className="block text-[12px] font-medium text-[#66736D]">
                 Full name
               </label>
               <input
@@ -400,12 +404,12 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Full name"
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="init-email" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="init-email" className="block text-[12px] font-medium text-[#66736D]">
                 Email address
               </label>
               <input
@@ -416,12 +420,12 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
                 placeholder="admin@example.org"
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="init-pwd" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="init-pwd" className="block text-[12px] font-medium text-[#66736D]">
                 Password (10+ characters)
               </label>
               <input
@@ -432,12 +436,12 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 autoComplete="new-password"
                 value={regPassword}
                 onChange={(e) => setRegPassword(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="init-confirm" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="init-confirm" className="block text-[12px] font-medium text-[#66736D]">
                 Confirm password
               </label>
               <input
@@ -448,7 +452,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 autoComplete="new-password"
                 value={regConfirmPassword}
                 onChange={(e) => setRegConfirmPassword(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
@@ -464,7 +468,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
             <button
               type="submit"
               disabled={busy}
-              className="min-h-[42px] w-full rounded-lg bg-[#075B43] px-4 text-[14px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-lg bg-[#14532D] px-4 text-[14px] font-medium text-white hover:bg-[#0F3F22] disabled:opacity-50"
             >
               {busy ? 'Creating...' : 'Create Super Administrator'}
             </button>
@@ -472,7 +476,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
             <button
               type="button"
               onClick={() => switchView('signin')}
-              className="w-full text-center text-[13px] font-medium text-[#64766D] hover:text-[#075B43]"
+              className="w-full text-center text-[13px] font-medium text-[#66736D] hover:text-[#123C2D]"
             >
               Sign in instead
             </button>
@@ -480,12 +484,12 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
         ) : view === 'signup' ? (
           /* Simple Create Account Form */
           confirmEmailSentTo ? (
-            <div className="space-y-3.5 rounded-[10px] border border-[#DEE7E2] bg-white p-5 text-center">
-              <MailCheck className="mx-auto h-7 w-7 text-[#16845B]" aria-hidden="true" />
+            <div className="space-y-3.5 rounded-[10px] border border-[#E2E8E4] bg-white p-5 text-center">
+              <MailCheck className="mx-auto h-7 w-7 text-[#247A52]" aria-hidden="true" />
               <div>
-                <h2 className="text-[16px] font-semibold text-[#14251F]">Check your email</h2>
-                <p className="mt-1 text-[13px] text-[#64766D]">
-                  We sent a confirmation link to <strong className="text-[#14251F]">{confirmEmailSentTo}</strong>. Confirm your email to activate your account and sign in right away.
+                <h2 className="text-[16px] font-semibold text-[#202B26]">Check your email</h2>
+                <p className="mt-1 text-[13px] text-[#66736D]">
+                  We sent a confirmation link to <strong className="text-[#202B26]">{confirmEmailSentTo}</strong>. Confirm your email to activate your account and sign in right away.
                 </p>
               </div>
               {errorMsg && (
@@ -503,7 +507,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                     setEmail(confirmEmailSentTo);
                     switchView('signin');
                   }}
-                  className="min-h-[42px] w-full rounded-lg bg-[#075B43] px-4 text-[14px] font-medium text-white hover:bg-[#054533]"
+                  className="min-h-[44px] w-full rounded-lg bg-[#14532D] px-4 text-[14px] font-medium text-white hover:bg-[#0F3F22]"
                 >
                   Go to Sign In
                 </button>
@@ -511,7 +515,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleResendConfirmation(confirmEmailSentTo)}
-                  className="min-h-[38px] w-full rounded-lg border border-[#DEE7E2] bg-white px-4 text-[13px] font-medium text-[#14251F] hover:bg-[#F6F8F7] disabled:opacity-50"
+                  className="min-h-[38px] w-full rounded-lg border border-[#E2E8E4] bg-white px-4 text-[13px] font-medium text-[#202B26] hover:bg-[#F5F7F6] disabled:opacity-50"
                 >
                   {busy ? 'Sending...' : 'Resend confirmation email'}
                 </button>
@@ -520,10 +524,10 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
           ) : (
             <form
               onSubmit={handleSignUp}
-              className="space-y-3.5 rounded-[10px] border border-[#DEE7E2] bg-white p-5"
+              className="space-y-3.5 rounded-[10px] border border-[#E2E8E4] bg-white p-5"
             >
               <div>
-                <label htmlFor="reg-name" className="block text-[12px] font-medium text-[#64766D]">
+                <label htmlFor="reg-name" className="block text-[12px] font-medium text-[#66736D]">
                   Full name
                 </label>
                 <input
@@ -534,12 +538,12 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Full name"
-                  className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="reg-email" className="block text-[12px] font-medium text-[#64766D]">
+                <label htmlFor="reg-email" className="block text-[12px] font-medium text-[#66736D]">
                   Email address
                 </label>
                 <input
@@ -550,12 +554,12 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
                   placeholder="name@example.org"
-                  className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="reg-pwd" className="block text-[12px] font-medium text-[#64766D]">
+                <label htmlFor="reg-pwd" className="block text-[12px] font-medium text-[#66736D]">
                   Password (8+ characters)
                 </label>
                 <input
@@ -567,12 +571,12 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
                   placeholder="Create password"
-                  className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="reg-confirm" className="block text-[12px] font-medium text-[#64766D]">
+                <label htmlFor="reg-confirm" className="block text-[12px] font-medium text-[#66736D]">
                   Confirm password
                 </label>
                 <input
@@ -584,7 +588,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                   value={regConfirmPassword}
                   onChange={(e) => setRegConfirmPassword(e.target.value)}
                   placeholder="Confirm password"
-                  className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
                 />
               </div>
 
@@ -600,17 +604,17 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="min-h-[42px] w-full rounded-lg bg-[#075B43] px-4 text-[14px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+                className="min-h-[44px] w-full rounded-lg bg-[#14532D] px-4 text-[14px] font-medium text-white hover:bg-[#0F3F22] disabled:opacity-50"
               >
                 {busy ? 'Creating account...' : 'Create account'}
               </button>
 
-              <div className="pt-1 text-center text-[13px] text-[#64766D]">
+              <div className="pt-1 text-center text-[13px] text-[#66736D]">
                 Already have an account?{' '}
                 <button
                   type="button"
                   onClick={() => switchView('signin')}
-                  className="font-medium text-[#075B43] hover:underline"
+                  className="font-medium text-[#123C2D] hover:underline"
                 >
                   Sign in
                 </button>
@@ -621,10 +625,10 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
           /* Forgot Password Form */
           <form
             onSubmit={handleForgotPassword}
-            className="space-y-3.5 rounded-[10px] border border-[#DEE7E2] bg-white p-5"
+            className="space-y-3.5 rounded-[10px] border border-[#E2E8E4] bg-white p-5"
           >
             <div>
-              <label htmlFor="reset-email" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="reset-email" className="block text-[12px] font-medium text-[#66736D]">
                 Email address
               </label>
               <input
@@ -635,7 +639,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 value={resetEmail}
                 onChange={(e) => setResetEmail(e.target.value)}
                 placeholder="name@example.org"
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
@@ -651,7 +655,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
             <button
               type="submit"
               disabled={busy}
-              className="min-h-[42px] w-full rounded-lg bg-[#075B43] px-4 text-[14px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-lg bg-[#14532D] px-4 text-[14px] font-medium text-white hover:bg-[#0F3F22] disabled:opacity-50"
             >
               {busy ? 'Sending link...' : 'Send reset link'}
             </button>
@@ -659,7 +663,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
             <button
               type="button"
               onClick={() => switchView('signin')}
-              className="w-full text-center text-[13px] font-medium text-[#075B43] hover:underline"
+              className="w-full text-center text-[13px] font-medium text-[#123C2D] hover:underline"
             >
               Back to Sign In
             </button>
@@ -668,10 +672,10 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
           /* Default Sign In Form */
           <form
             onSubmit={handleSignIn}
-            className="space-y-3.5 rounded-[10px] border border-[#DEE7E2] bg-white p-5"
+            className="space-y-3.5 rounded-[10px] border border-[#E2E8E4] bg-white p-5"
           >
             <div>
-              <label htmlFor="manage-email" className="block text-[12px] font-medium text-[#64766D]">
+              <label htmlFor="manage-email" className="block text-[12px] font-medium text-[#66736D]">
                 Email address
               </label>
               <input
@@ -682,13 +686,13 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.org"
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="manage-password" className="text-[12px] font-medium text-[#64766D]">
+                <label htmlFor="manage-password" className="text-[12px] font-medium text-[#66736D]">
                   Password
                 </label>
                 <button
@@ -697,7 +701,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                     setResetEmail(email);
                     switchView('forgot');
                   }}
-                  className="text-[12px] font-medium text-[#075B43] hover:underline"
+                  className="text-[12px] font-medium text-[#123C2D] hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -710,7 +714,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
-                className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[#E2E8E4] bg-white px-3 text-[14px] text-[#202B26] focus:border-[#123C2D] focus:outline-none"
               />
             </div>
 
@@ -725,7 +729,7 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleResendConfirmation(showResendFor)}
-                    className="font-medium text-[#075B43] underline"
+                    className="font-medium text-[#123C2D] underline"
                   >
                     Resend confirmation email
                   </button>
@@ -736,17 +740,17 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
             <button
               type="submit"
               disabled={busy}
-              className="min-h-[42px] w-full rounded-lg bg-[#075B43] px-4 text-[14px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-lg bg-[#14532D] px-4 text-[14px] font-medium text-white hover:bg-[#0F3F22] disabled:opacity-50"
             >
               {busy ? 'Signing in...' : 'Sign in'}
             </button>
 
-            <div className="border-t border-[#DEE7E2] pt-3 text-center text-[13px] text-[#64766D]">
+            <div className="border-t border-[#E2E8E4] pt-3 text-center text-[13px] text-[#66736D]">
               New officer?{' '}
               <button
                 type="button"
                 onClick={() => switchView('signup')}
-                className="font-medium text-[#075B43] hover:underline"
+                className="font-medium text-[#123C2D] hover:underline"
               >
                 Create account
               </button>
@@ -758,9 +762,9 @@ export const ManageSignIn: React.FC<ManageSignInProps> = ({
           <button
             type="button"
             onClick={onBackToPublic}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-4 text-[13px] font-medium text-[#14251F] hover:border-[#075B43] hover:text-[#075B43]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E2E8EE] bg-white px-4 text-[13px] font-medium text-[#172B24] hover:border-[#14532D] hover:text-[#14532D]"
           >
-            <ArrowLeft className="h-4 w-4 text-[#075B43]" aria-hidden="true" />
+            <ArrowLeft className="h-4 w-4 text-[#14532D]" aria-hidden="true" />
             <span>Return to Public Dashboard</span>
           </button>
         </div>
