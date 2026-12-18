@@ -310,7 +310,7 @@ export async function syncOfflineSubmissionQueue(): Promise<{
     .single();
 
   if (profErr || !profile || !profile.is_active || profile.approval_status !== 'approved') {
-    throw new Error('Your staff account is inactive or awaiting approval. Offline sync blocked.');
+    throw new Error('Your staff account is inactive. Offline sync blocked.');
   }
 
   const queued = await listQueuedSubmissions();

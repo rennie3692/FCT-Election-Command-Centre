@@ -18,13 +18,13 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
     () =>
       snapshot.areaCouncils
         .filter((ac) => ac.is_active && canSubmitForCouncil(env, ac.id))
-        .sort((a, b) => a.display_order - b.display_order),
+        .sort((a, b) => a.short_name.localeCompare(b.short_name)),
     [snapshot.areaCouncils, canSubmitForCouncil, env]
   );
 
   const categories = snapshot.settings.incident_categories;
-  const [areaCouncilId, setAreaCouncilId] = useState(authorisedCouncils[0]?.id ?? '');
   const [contestId, setContestId] = useState('');
+  const [areaCouncilId, setAreaCouncilId] = useState(authorisedCouncils[0]?.id ?? '');
   const [category, setCategory] = useState(categories[0] ?? 'Accreditation issues');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -49,12 +49,12 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
       await onDataMutated();
       setFeedback({
         type: 'success',
-        text: 'Incident report submitted successfully. Personal contact details are automatically hidden from public view.',
+        text: 'Incident submitted. Personal contact details are stripped from public view.',
       });
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: formatUserFriendlyError(err, 'Unable to submit your incident report right now. Please try again.'),
+        text: formatUserFriendlyError(err, 'Could not submit incident report. Please try again.'),
       });
     } finally {
       setSubmitting(false);
@@ -62,77 +62,27 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 lg:col-span-5">
-        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-          Report an Incident
-        </h1>
-        <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-          Report delays, accreditation issues, disruptions, equipment problems, or cancellations. Time is recorded automatically.
-        </p>
+    <div className="grid gap-4 lg:grid-cols-12">
+      <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 lg:col-span-5">
+        <h1 className="text-[17px] font-semibold text-[#14251F]">Report incident</h1>
 
         {authorisedCouncils.length === 0 ? (
-          <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            Your account is not assigned to an Area Council yet. Please ask an administrator to assign your council.
-          </div>
+          <p className="mt-3 text-[13px] text-[#64766D]">
+            No Area Council assigned to your account yet. Ask an administrator to assign your council.
+          </p>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-3 space-y-3">
             <div>
-              <label
-                htmlFor="incident-council"
-                className="block text-sm font-semibold text-[var(--text-primary)]"
-              >
-                Area Council
-              </label>
-              <select
-                id="incident-council"
-                value={areaCouncilId || authorisedCouncils[0]?.id || ''}
-                onChange={(e) => setAreaCouncilId(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 text-base text-[var(--text-primary)]"
-              >
-                {authorisedCouncils.map((ac) => (
-                  <option key={ac.id} value={ac.id}>
-                    {ac.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="incident-category"
-                className="block text-sm font-semibold text-[var(--text-primary)]"
-              >
-                Type of Incident
-              </label>
-              <select
-                id="incident-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 text-base text-[var(--text-primary)]"
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="incident-contest"
-                className="block text-sm font-semibold text-[var(--text-primary)]"
-              >
-                Related Election (optional)
+              <label htmlFor="incident-contest" className="block text-[12px] font-medium text-[#64766D]">
+                Election
               </label>
               <select
                 id="incident-contest"
                 value={contestId}
                 onChange={(e) => setContestId(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 text-base text-[var(--text-primary)]"
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
               >
-                <option value="">General / All elections in this council</option>
+                <option value="">General (all elections)</option>
                 {snapshot.contests
                   .filter((c) => c.is_enabled)
                   .map((c) => (
@@ -144,33 +94,64 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
             </div>
 
             <div>
-              <label
-                htmlFor="incident-desc"
-                className="block text-sm font-semibold text-[var(--text-primary)]"
-              >
-                What happened?
+              <label htmlFor="incident-council" className="block text-[12px] font-medium text-[#64766D]">
+                Area council
               </label>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Describe the location and impact clearly. Do not include private phone numbers.
-              </p>
+              <select
+                id="incident-council"
+                value={areaCouncilId || authorisedCouncils[0]?.id || ''}
+                onChange={(e) => setAreaCouncilId(e.target.value)}
+                disabled={authorisedCouncils.length <= 1}
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none disabled:bg-[#F6F8F7]"
+              >
+                {authorisedCouncils.map((ac) => (
+                  <option key={ac.id} value={ac.id}>
+                    {ac.short_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="incident-category" className="block text-[12px] font-medium text-[#64766D]">
+                Incident category
+              </label>
+              <select
+                id="incident-category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+              >
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="incident-desc" className="block text-[12px] font-medium text-[#64766D]">
+                Short description
+              </label>
               <textarea
                 id="incident-desc"
-                rows={4}
+                rows={3}
                 required
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Write a brief, factual summary..."
-                className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2.5 text-base text-[var(--text-primary)]"
+                placeholder="Brief factual summary (avoid personal phone numbers or emails)"
+                className="mt-1 w-full rounded-lg border border-[#DEE7E2] bg-white px-3 py-2 text-[14px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
               />
             </div>
 
             {feedback && (
               <div
                 role="status"
-                className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+                className={`rounded-lg border px-3 py-2 text-[13px] font-medium ${
                   feedback.type === 'error'
-                    ? 'border-red-300 bg-red-50 text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200'
-                    : 'border-[#008753]/35 bg-[#008753]/10 text-[#064E3B] dark:text-[#6EE7B7]'
+                    ? 'border-[#DC2626]/30 bg-red-50 text-[#DC2626]'
+                    : 'border-[#16845B]/30 bg-[#F6F8F7] text-[#075B43]'
                 }`}
               >
                 {feedback.text}
@@ -180,55 +161,55 @@ export const IncidentReportPanel: React.FC<IncidentReportPanelProps> = ({ snapsh
             <button
               type="submit"
               disabled={submitting || !description.trim()}
-              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#008753] px-5 text-base font-semibold text-white hover:bg-[#064E3B] disabled:opacity-60"
+              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#075B43] px-4 text-[14px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
             >
-              <Send className="h-4 w-4" />
-              {submitting ? 'Submitting Report...' : 'Submit Incident Report'}
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span>{submitting ? 'Submitting...' : 'Submit'}</span>
             </button>
           </form>
         )}
       </section>
 
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 lg:col-span-7">
-        <h2 className="text-lg font-bold text-[var(--text-primary)]">
-          Recent Incidents ({snapshot.incidents.length})
+      <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 lg:col-span-7">
+        <h2 className="text-[15px] font-semibold text-[#14251F]">
+          Recent incidents {snapshot.incidents.length > 0 ? `(${snapshot.incidents.length})` : ''}
         </h2>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Confirmed findings have been verified by administrators.
-        </p>
 
         {snapshot.incidents.length === 0 ? (
-          <p className="mt-6 text-sm text-[var(--text-muted)]">No incidents have been reported yet.</p>
+          <p className="mt-3 text-[13px] text-[#64766D]">No incidents reported yet.</p>
         ) : (
-          <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
+          <ul className="mt-3 divide-y divide-[#DEE7E2]">
             {snapshot.incidents.map((inc) => {
               const council = snapshot.areaCouncils.find((c) => c.id === inc.area_council_id);
               const isConfirmed = inc.confirmation_status === 'confirmed';
               return (
-                <li key={inc.id} className="py-4">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)]">
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {council?.name ?? 'Area Council'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{inc.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span
-                      className={`inline-flex items-center gap-1 font-semibold ${
-                        isConfirmed
-                          ? 'text-[#008753] dark:text-[#34D399]'
-                          : 'text-amber-700 dark:text-amber-400'
-                      }`}
-                    >
-                      {isConfirmed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                      {isConfirmed ? 'Confirmed' : 'Reported'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <time className="font-data">{new Date(inc.reported_at).toLocaleString('en-NG')}</time>
+                <li key={inc.id} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px] text-[#64766D]">
+                    <div className="flex flex-wrap items-center gap-x-1.5">
+                      <span className="font-semibold text-[#14251F]">
+                        {council?.short_name ?? 'Council'}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{inc.category}</span>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className={`inline-flex items-center gap-1 font-medium ${
+                          isConfirmed ? 'text-[#16845B]' : 'text-[#D97706]'
+                        }`}
+                      >
+                        {isConfirmed ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {isConfirmed ? 'Confirmed' : 'Reported'}
+                      </span>
+                    </div>
+                    <time className="font-data text-[11px]">
+                      {new Date(inc.reported_at).toLocaleString('en-NG')}
+                    </time>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-primary)]">
-                    {inc.sanitised_public_description}
-                  </p>
+                  <p className="mt-1 text-[13px] text-[#14251F]">{inc.sanitised_public_description}</p>
                 </li>
               );
             })}

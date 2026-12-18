@@ -5,8 +5,35 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
+function resolveBuildPublishedAppUrl(): string {
+  const candidates = [
+    process.env.VITE_PUBLIC_APP_URL,
+    process.env.SHARED_APP_URL,
+    process.env.APP_URL,
+  ];
+  for (const raw of candidates) {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      const host = parsed.hostname.toLowerCase();
+      const isLocal =
+        host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1' || host === '[::1]';
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !isLocal) {
+        return parsed.origin;
+      }
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  return '';
+}
+
 export default defineConfig(() => {
   return {
+    define: {
+      __PUBLISHED_APP_URL__: JSON.stringify(resolveBuildPublishedAppUrl()),
+    },
     plugins: [
       react(),
       tailwindcss(),

@@ -32,9 +32,25 @@ function getServiceClient(): SupabaseClient | null {
 }
 
 function getDetectedAppUrl(req: Request): string {
-  const configured = (process.env.APP_URL || '').trim();
-  if (configured && /^https?:\/\//i.test(configured)) {
-    return configured.replace(/\/+$/, '');
+  const candidates = [
+    process.env.VITE_PUBLIC_APP_URL,
+    process.env.SHARED_APP_URL,
+    process.env.APP_URL,
+  ];
+  for (const raw of candidates) {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      const host = parsed.hostname.toLowerCase();
+      const isLocal =
+        host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1' || host === '[::1]';
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !isLocal) {
+        return parsed.origin.replace(/\/+$/, '');
+      }
+    } catch {
+      // ignore invalid URL
+    }
   }
   const forwardedProto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim();
   const forwardedHost = (req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0]?.trim();
@@ -215,7 +231,6 @@ export function createApp() {
         email_confirm: true,
         user_metadata: {
           full_name: fullName,
-          requested_role: 'admin',
         },
       });
 
@@ -324,7 +339,6 @@ export function createApp() {
         email_confirm: true,
         user_metadata: {
           full_name: fullName,
-          requested_role: roleCode === 'data_entry_officer' ? 'data_entry_officer' : 'admin',
         },
       });
 

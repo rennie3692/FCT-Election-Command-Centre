@@ -1,9 +1,4 @@
-import type { Election } from '../types/election';
-import {
-  DEFAULT_ELECTION_DATE,
-  DEFAULT_ELECTION_START_ISO,
-  DEFAULT_ELECTION_TIME_WAT,
-} from './appConfig';
+import type { Election, ElectoralContest } from '../types/election';
 
 /**
  * Official electoral wards across the six FCT Area Councils (62 wards total).
@@ -93,22 +88,27 @@ export function getWardsForCouncil(councilCode: string | undefined): string[] {
 }
 
 /**
- * Resolves the target election start timestamp in Nigerian Time (WAT, UTC+1).
- * Uses the administrator-configured date in Supabase if present, otherwise defaults to
- * 16 January 2027 at 08:00 WAT (UTC+1).
+ * Resolves the target election start timestamp in West Africa Time (WAT, UTC+1).
+ * Supports contest-specific election dates first, then falls back to the election schedule.
+ * Never assumes or invents an unconfirmed date; returns null when not configured.
  */
-export function getElectionTargetDateWat(election: Election | null): Date | null {
+export function getElectionTargetDateWat(
+  election: Election | null,
+  contest?: ElectoralContest | null
+): Date | null {
+  if (contest?.election_date) {
+    const parsed = new Date(`${contest.election_date}T08:00:00+01:00`);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
   if (election?.live_start_at) {
     const parsed = new Date(election.live_start_at);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
   if (election?.election_date) {
-    // Standard Nigerian polls opening time (08:00 WAT, UTC+1) when only date is configured
     const parsed = new Date(`${election.election_date}T08:00:00+01:00`);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
-  const fallback = new Date(DEFAULT_ELECTION_START_ISO);
-  return Number.isNaN(fallback.getTime()) ? null : fallback;
+  return null;
 }
 
 /**
@@ -136,11 +136,10 @@ export function formatWatDateTime(date: Date): string {
  * Extracts YYYY-MM-DD and HH:MM in WAT (UTC+1) from a stored Date or ISO string for admin inputs.
  */
 export function extractWatDateAndTime(election: Election | null): { date: string; time: string } {
-  if (!election) return { date: DEFAULT_ELECTION_DATE, time: DEFAULT_ELECTION_TIME_WAT };
+  if (!election) return { date: '', time: '08:00' };
   if (election.live_start_at) {
     const dt = new Date(election.live_start_at);
     if (!Number.isNaN(dt.getTime())) {
-      // Convert UTC ms to WAT (UTC+1) by adding 60 minutes, then reading UTC components
       const wat = new Date(dt.getTime() + 60 * 60 * 1000);
       const yyyy = wat.getUTCFullYear();
       const mm = String(wat.getUTCMonth() + 1).padStart(2, '0');
@@ -151,8 +150,8 @@ export function extractWatDateAndTime(election: Election | null): { date: string
     }
   }
   return {
-    date: election.election_date ?? DEFAULT_ELECTION_DATE,
-    time: DEFAULT_ELECTION_TIME_WAT,
+    date: election.election_date ?? '',
+    time: '08:00',
   };
 }
 

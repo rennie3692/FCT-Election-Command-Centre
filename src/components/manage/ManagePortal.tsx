@@ -8,11 +8,12 @@ import {
   CloudOff,
   Download,
   FlaskConical,
-  LayoutDashboard,
+  History,
   LogOut,
   RefreshCw,
   RotateCcw,
   Settings,
+  ShieldCheck,
   Sparkles,
   Tv,
   Users,
@@ -23,7 +24,7 @@ import {
   seedDemoPracticeResultsRpc,
   type AdminWorkspaceData,
 } from '../../lib/api';
-import { calculateContestAggregate, deriveElectionMode, formatVoteNumber } from '../../lib/calculations';
+import { calculateContestAggregate, deriveElectionMode } from '../../lib/calculations';
 import { getElectionTargetDateWat } from '../../lib/fctGeography';
 import { formatUserFriendlyError } from '../../lib/feedback';
 import type {
@@ -40,14 +41,8 @@ import { ApproveResultsView } from './ApproveResultsView';
 import { ManageSettingsView } from './ManageSettingsView';
 import { ManageStaffView } from './ManageStaffView';
 
-type ManageSection =
-  | 'home'
-  | 'overview'
-  | 'enter_results'
-  | 'approve_results'
-  | 'view_results'
-  | 'manage_staff'
-  | 'settings';
+type StaffSection = 'home' | 'submit' | 'incident' | 'history' | 'admin';
+type AdminSubTab = 'exceptions' | 'staff' | 'settings' | 'live_view';
 
 interface ManagePortalProps {
   snapshot: DashboardSnapshot;
@@ -74,17 +69,17 @@ const ROLE_NAMES: Record<string, string> = {
 };
 
 const SYNC_LABELS: Record<ConnectionSyncStatus, string> = {
-  online: 'Connected',
+  online: 'Online',
   offline: 'Offline — saving locally',
-  pending_sync: 'Waiting to send saved results',
-  synchronised: 'All saved results sent',
-  conflict_detected: 'Saved result needs review',
+  pending_sync: 'Pending sync',
+  synchronised: 'Synchronised',
+  conflict_detected: 'Sync conflict',
 };
 
 const MODE_LABELS: Record<string, string> = {
-  pre_election: 'Pre-Election Mode',
-  live: 'Election Day (Live Reporting)',
-  final: 'Final Results Mode',
+  pre_election: 'Pre-election',
+  live: 'Live reporting',
+  final: 'Final results',
 };
 
 export const ManagePortal: React.FC<ManagePortalProps> = ({
@@ -103,9 +98,11 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
   onOpenTvMode,
   onGoToPublicSite,
 }) => {
-  const { profile, effectiveRole, isAdmin, hasPermission, signOut } = useAuth();
-  const [section, setSection] = useState<ManageSection>('home');
-  const [viewResultsTab, setViewResultsTab] = useState<'results' | 'incidents'>('results');
+  const { profile, effectiveRole, isAdmin, canSubmitForCouncil, hasPermission, signOut } = useAuth();
+  const hasActiveCouncilAssignment =
+    isAdmin || snapshot.areaCouncils.some((ac) => ac.is_active && canSubmitForCouncil(environment, ac.id));
+  const [section, setSection] = useState<StaffSection>('home');
+  const [adminTab, setAdminTab] = useState<AdminSubTab>('exceptions');
   const [practiceBusy, setPracticeBusy] = useState(false);
   const [practiceNotice, setPracticeNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [confirmResetPractice, setConfirmResetPractice] = useState(false);
@@ -116,7 +113,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
-  const pendingApprovalsCount = useMemo(() => {
+  const pendingExceptionsCount = useMemo(() => {
     if (!isAdmin || !adminData) return 0;
     const pendingSubmissions = adminData.submissions.filter((s) => s.status === 'pending_approval').length;
     const corrections = adminData.corrections.filter((c) => c.status === 'pending').length;
@@ -126,9 +123,6 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
   }, [isAdmin, adminData]);
 
   const canEnterResults = hasPermission('submit_results');
-  const canApproveResults = isAdmin;
-  const canManageStaff = isAdmin;
-  const canManageSettings = isAdmin;
   const canUsePracticeMode = hasPermission('access_demo_mode');
 
   const electionMode = useMemo(
@@ -148,8 +142,10 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
     [targetDate, nowTick]
   );
 
-  const presidentialOverview = useMemo(() => {
-    const pres = snapshot.contests.find((c) => c.category === 'presidential' && c.is_enabled) ?? snapshot.contests[0];
+  const leadOverview = useMemo(() => {
+    const pres =
+      snapshot.contests.find((c) => c.category === 'presidential' && c.is_enabled) ??
+      snapshot.contests.find((c) => c.is_enabled);
     if (!pres) return null;
     return calculateContestAggregate({
       contest: pres,
@@ -163,68 +159,50 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
     });
   }, [snapshot]);
 
-  const primaryActions = useMemo(() => {
-    const list: Array<{
-      id: ManageSection;
+  const staffTasks = useMemo(() => {
+    const tasks: Array<{
+      id: StaffSection;
       title: string;
-      description: string;
+      subtitle: string;
       icon: React.ComponentType<{ className?: string }>;
       badge?: number;
-    }> = [
-      {
-        id: 'overview',
-        title: 'Overview',
-        description: 'See election status, reporting progress, and Practice Mode controls at a glance.',
-        icon: LayoutDashboard,
-      },
-    ];
+    }> = [];
 
     if (canEnterResults) {
-      list.push({
-        id: 'enter_results',
-        title: 'Enter Results',
-        description: 'Submit or update election results step by step with automatic calculations.',
+      tasks.push({
+        id: 'submit',
+        title: 'Submit results',
+        subtitle: 'Enter or update cumulative Area Council figures.',
         icon: ClipboardEdit,
       });
     }
 
-    if (canApproveResults) {
-      list.push({
-        id: 'approve_results',
-        title: 'Approve Results',
-        description: 'Approve pending submissions, return entries for correction, verify totals, and record official declarations.',
-        icon: CheckCircle2,
-        badge: pendingApprovalsCount,
-      });
-    }
-
-    list.push({
-      id: 'view_results',
-      title: 'View Results',
-      description: 'View published standings, export Excel/CSV/PDF reports, open TV mode, or report an incident.',
-      icon: BarChart2,
+    tasks.push({
+      id: 'incident',
+      title: 'Report incident',
+      subtitle: 'Log accreditation issues, delays, or disruptions.',
+      icon: AlertCircle,
     });
 
-    if (canManageStaff) {
-      list.push({
-        id: 'manage_staff',
-        title: 'Manage Staff',
-        description: 'Create staff accounts, assign Area Councils, reset passwords, and manage permissions.',
-        icon: Users,
+    tasks.push({
+      id: 'history',
+      title: 'Submission history',
+      subtitle: 'Review submitted records, statuses, and offline sync.',
+      icon: History,
+    });
+
+    if (isAdmin) {
+      tasks.push({
+        id: 'admin',
+        title: 'Administration',
+        subtitle: 'Exceptions, official declarations, staff, and election settings.',
+        icon: ShieldCheck,
+        badge: pendingExceptionsCount,
       });
     }
 
-    if (canManageSettings) {
-      list.push({
-        id: 'settings',
-        title: 'Settings',
-        description: 'Configure election date, political parties, candidates, voters, audit logs, and backups.',
-        icon: Settings,
-      });
-    }
-
-    return list;
-  }, [canEnterResults, canApproveResults, canManageStaff, canManageSettings, pendingApprovalsCount]);
+    return tasks;
+  }, [canEnterResults, isAdmin, pendingExceptionsCount]);
 
   const handleLoadFictionalPractice = async () => {
     setPracticeBusy(true);
@@ -234,12 +212,12 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
       await onDataMutated();
       setPracticeNotice({
         type: 'success',
-        text: `Loaded fictional practice results (${res.seeded_results} Area Council records). Kwali was left awaiting so you can practise submitting live results.`,
+        text: `Loaded sample practice results (${res.seeded_results} council records).`,
       });
     } catch (err) {
       setPracticeNotice({
         type: 'error',
-        text: formatUserFriendlyError(err, 'Could not load fictional practice results.'),
+        text: formatUserFriendlyError(err, 'Could not load sample practice results.'),
       });
     } finally {
       setPracticeBusy(false);
@@ -255,7 +233,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
       await onDataMutated();
       setPracticeNotice({
         type: 'success',
-        text: 'All Practice Mode results and incidents have been reset. Live election data was not affected.',
+        text: 'Practice Mode data reset. Live election records were not affected.',
       });
     } catch (err) {
       setPracticeNotice({
@@ -268,32 +246,32 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#11211C]">
-      {/* Single Clear Practice Mode Bar whenever in Practice Mode */}
+    <div className="min-h-screen overflow-x-hidden bg-[#F6F8F7] text-[#14251F]">
+      {/* Compact Practice Mode Bar */}
       {environment === 'demo' && (
-        <div className="border-b border-amber-400 bg-amber-100 px-4 py-2.5 text-amber-950 no-print">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm">
-            <div className="flex items-center gap-2 font-semibold">
-              <FlaskConical className="h-4 w-4 shrink-0 text-amber-800" aria-hidden="true" />
-              <span>PRACTICE MODE — Fictional training data (separate from live results)</span>
+        <div className="border-b border-[#D97706]/35 bg-amber-50 px-4 py-2 text-amber-950 no-print">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-[12px] sm:text-[13px]">
+            <div className="flex items-center gap-2 font-medium">
+              <FlaskConical className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+              <span>Practice Mode — Fictional training data</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {isAdmin && (
                 <>
                   <button
                     type="button"
                     disabled={practiceBusy}
                     onClick={() => void handleLoadFictionalPractice()}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#007A4D] px-3 text-xs font-medium text-white hover:bg-[#064E3B] disabled:opacity-50 whitespace-nowrap"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#075B43] px-2.5 text-[12px] font-medium text-white hover:bg-[#054533] disabled:opacity-50 whitespace-nowrap"
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Load Fictional Results</span>
+                    <span>Load sample</span>
                   </button>
                   <button
                     type="button"
                     disabled={practiceBusy}
                     onClick={() => setConfirmResetPractice(true)}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3 text-xs font-medium text-amber-950 hover:bg-amber-50 disabled:opacity-50 whitespace-nowrap"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#D97706]/40 bg-white px-2.5 text-[12px] font-medium text-amber-950 hover:bg-amber-50 disabled:opacity-50 whitespace-nowrap"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Reset</span>
@@ -303,54 +281,53 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
               <button
                 type="button"
                 onClick={() => onSwitchEnvironment('production')}
-                className="min-h-[34px] rounded-lg bg-amber-900 px-3 text-xs font-medium text-white hover:bg-amber-950 whitespace-nowrap"
+                className="min-h-[32px] rounded-lg bg-amber-900 px-2.5 text-[12px] font-medium text-white hover:bg-amber-950 whitespace-nowrap"
               >
-                Switch to Live Election
+                Switch to Live
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Clean Management Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2EAE5] bg-white/95 backdrop-blur-md no-print">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+      {/* Compact Staff Header */}
+      <header className="sticky top-0 z-30 border-b border-[#DEE7E2] bg-white/95 backdrop-blur-sm no-print">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
           <button
             type="button"
             onClick={() => setSection('home')}
-            className="flex items-center gap-2.5 text-left text-base font-semibold tracking-tight text-[#064E3B] whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 text-left text-[15px] font-semibold tracking-tight text-[#075B43] whitespace-nowrap shrink-0"
           >
-            <img src="/icon.svg" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
-            <span className="hidden sm:inline">FCT-ECC Management</span>
-            <span className="sm:hidden">Management</span>
+            <img src="/icon.svg" alt="" className="h-7 w-7 shrink-0 rounded-md" />
+            <span>FCT-ECC Staff</span>
           </button>
 
           {(!isOnline || syncStatus === 'pending_sync' || syncStatus === 'conflict_detected') && (
-            <div className="hidden items-center gap-1.5 text-xs font-medium text-amber-800 lg:flex">
+            <div className="hidden items-center gap-1.5 text-[12px] font-medium text-[#D97706] lg:flex">
               <CloudOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{SYNC_LABELS[syncStatus]}</span>
             </div>
           )}
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onGoToPublicSite}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#DCE6E1] bg-white px-3 text-xs font-medium text-[#2B423B] hover:border-[#007A4D] hover:text-[#007A4D] sm:text-sm whitespace-nowrap"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-2.5 sm:px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43] hover:text-[#075B43] whitespace-nowrap"
             >
-              <ArrowLeft className="h-4 w-4 text-[#007A4D]" aria-hidden="true" />
-              <span className="hidden md:inline">Return to Public Dashboard</span>
-              <span className="md:hidden">Public</span>
+              <ArrowLeft className="h-4 w-4 text-[#075B43]" aria-hidden="true" />
+              <span className="hidden sm:inline">Public dashboard</span>
+              <span className="sm:hidden">Public</span>
             </button>
 
             {canUsePracticeMode && environment !== 'demo' && (
               <button
                 type="button"
                 onClick={() => onSwitchEnvironment('demo')}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#DCE6E1] bg-[#F7FAF8] px-3 text-xs font-medium text-[#2B423B] transition-colors hover:border-amber-400 hover:bg-amber-50 sm:text-sm whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-2.5 text-[13px] font-medium text-[#14251F] hover:border-[#D97706] whitespace-nowrap"
               >
-                <FlaskConical className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                <span className="hidden sm:inline">Practice Mode</span>
+                <FlaskConical className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+                <span className="hidden md:inline">Practice</span>
               </button>
             )}
 
@@ -358,7 +335,7 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
               type="button"
               onClick={() => void onRefresh()}
               aria-label="Refresh data"
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-[#DCE6E1] text-[#2B423B] hover:bg-[#F7FAF8]"
+              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-[#DEE7E2] bg-white text-[#14251F] hover:bg-[#F6F8F7]"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -366,126 +343,181 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
             <button
               type="button"
               onClick={() => void signOut()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#DCE6E1] px-3 text-xs font-medium text-[#11211C] hover:bg-[#F7FAF8] sm:text-sm whitespace-nowrap"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-2.5 text-[13px] font-medium text-[#14251F] hover:bg-[#F6F8F7] whitespace-nowrap"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-4 w-4 text-[#64766D]" />
               <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
         {practiceNotice && (
           <div
             role="status"
-            className={`mb-6 rounded-xl border px-4 py-3 text-sm font-medium ${
+            className={`mb-4 rounded-[10px] border px-3.5 py-2.5 text-[13px] font-medium ${
               practiceNotice.type === 'error'
-                ? 'border-red-300 bg-red-50 text-red-900'
-                : 'border-[#007A4D]/30 bg-[#F4FAF6] text-[#064E3B]'
+                ? 'border-[#DC2626]/30 bg-red-50 text-[#DC2626]'
+                : 'border-[#16845B]/30 bg-white text-[#075B43]'
             }`}
           >
             {practiceNotice.text}
           </div>
         )}
 
-        {/* Back to Management Home navigation when inside any sub-section */}
+        {/* Back to Staff Home when inside a task */}
         {section !== 'home' && (
-          <div className="mb-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setSection('home')}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#DCE6E1] bg-white px-4 text-sm font-medium text-[#11211C] hover:border-[#007A4D] hover:bg-[#F7FAF8]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
             >
-              <ArrowLeft className="h-4 w-4 text-[#007A4D]" />
-              <span>Back to Management Dashboard</span>
+              <ArrowLeft className="h-4 w-4 text-[#075B43]" />
+              <span>Staff home</span>
             </button>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onOpenReports}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+              >
+                <Download className="h-4 w-4 text-[#075B43]" />
+                <span>Reports</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenTvMode}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+              >
+                <Tv className="h-4 w-4 text-[#075B43]" />
+                <span>TV Mode</span>
+              </button>
+            </div>
           </div>
         )}
 
-        {/* MANAGEMENT HOME — LIVE ELECTION STATUS + SIX CLEARLY LABELLED SECTIONS */}
+        {/* STAFF HOME */}
         {section === 'home' && (
-          <div className="space-y-8">
-            <div>
-              <p className="text-sm font-medium text-[#007A4D]">
-                {ROLE_NAMES[effectiveRole] ?? effectiveRole} · {environment === 'demo' ? 'Practice Mode' : 'Live 2027 Election'}
-              </p>
-              <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#11211C]">
-                Welcome, {profile?.full_name}
-              </h1>
-              <p className="mt-1.5 text-base text-[#4C635B]">
-                Monitor reporting progress, submit results, and manage approvals across the six FCT Area Councils.
-              </p>
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="text-[12px] font-medium text-[#075B43]">
+                  {ROLE_NAMES[effectiveRole] ?? effectiveRole} ·{' '}
+                  {environment === 'demo' ? 'Practice Mode' : 'Live 2027 Election'}
+                </div>
+                <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight text-[#14251F] sm:text-[24px]">
+                  {profile?.full_name}
+                </h1>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenReports}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+                >
+                  <Download className="h-4 w-4 text-[#075B43]" />
+                  <span>Reports</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenTvMode}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] font-medium text-[#14251F] hover:border-[#075B43]"
+                >
+                  <Tv className="h-4 w-4 text-[#075B43]" />
+                  <span>TV Mode</span>
+                </button>
+              </div>
             </div>
 
-            {/* Clean At-a-Glance Election Strip */}
-            <div className="grid gap-6 border-y border-[#E2EAE5] py-5 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-[#E2EAE5]">
-              <div>
-                <div className="text-xs font-medium text-[#4C635B]">Election phase</div>
-                <div className="mt-1 text-base font-semibold text-[#11211C]">
+            {!hasActiveCouncilAssignment && (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-[10px] border border-[#D97706]/35 bg-amber-50 px-3.5 py-2.5 text-[13px] font-medium text-amber-950"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+                <span>
+                  No Area Council assigned yet. An administrator must assign your council before you can submit results.
+                </span>
+              </div>
+            )}
+
+            {/* Compact 2×2 / 4-col Operational KPI Row */}
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+              <div className="rounded-[10px] border border-[#DEE7E2] bg-white p-3.5">
+                <div className="text-[12px] text-[#64766D]">Status</div>
+                <div className="mt-1 text-[16px] font-semibold text-[#14251F]">
                   {MODE_LABELS[electionMode] ?? electionMode}
                 </div>
                 {countdownParts && !countdownParts.isComplete ? (
-                  <div className="font-data mt-1 text-xs font-medium text-[#007A4D]">
-                    Countdown: {formatCountdownCompact(countdownParts)}
+                  <div className="font-data mt-0.5 text-[11px] font-medium text-[#075B43]">
+                    {formatCountdownCompact(countdownParts)}
                   </div>
-                ) : !targetDate && canManageSettings ? (
+                ) : !targetDate && isAdmin ? (
                   <button
                     type="button"
-                    onClick={() => setSection('settings')}
-                    className="mt-1 text-xs font-medium text-[#007A4D] underline underline-offset-2 hover:text-[#064E3B]"
+                    onClick={() => {
+                      setAdminTab('settings');
+                      setSection('admin');
+                    }}
+                    className="mt-0.5 text-[11px] font-medium text-[#075B43] hover:underline"
                   >
-                    Set election date in Settings
+                    Set election date
                   </button>
                 ) : null}
               </div>
-              <div className="lg:pl-6">
-                <div className="text-xs font-medium text-[#4C635B]">Area councils reported</div>
-                <div className="font-data mt-1 text-xl font-bold text-[#007A4D]">
-                  {presidentialOverview
-                    ? `${presidentialOverview.reportedCouncilCount} of ${presidentialOverview.applicableCouncilCount}`
-                    : '0 of 6'}
+
+              <div className="rounded-[10px] border border-[#DEE7E2] bg-white p-3.5">
+                <div className="text-[12px] text-[#64766D]">Councils reporting</div>
+                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#075B43]">
+                  {leadOverview
+                    ? `${leadOverview.reportedCouncilCount}/${leadOverview.applicableCouncilCount}`
+                    : '0/6'}
                 </div>
               </div>
-              <div className="lg:pl-6">
-                <div className="text-xs font-medium text-[#4C635B]">Pending approvals</div>
-                <div className="font-data mt-1 text-xl font-bold text-[#11211C]">
-                  {pendingApprovalsCount}
+
+              <div className="rounded-[10px] border border-[#DEE7E2] bg-white p-3.5">
+                <div className="text-[12px] text-[#64766D]">Exceptions / review</div>
+                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#14251F]">
+                  {pendingExceptionsCount}
                 </div>
               </div>
-              <div className="lg:pl-6">
-                <div className="text-xs font-medium text-[#4C635B]">Official declarations</div>
-                <div className="font-data mt-1 text-xl font-bold text-[#11211C]">
-                  {snapshot.declarations.length} of {snapshot.contests.filter((c) => c.is_enabled).length}
+
+              <div className="rounded-[10px] border border-[#DEE7E2] bg-white p-3.5">
+                <div className="text-[12px] text-[#64766D]">Declared contests</div>
+                <div className="font-data mt-1 text-[22px] font-semibold leading-tight text-[#14251F]">
+                  {snapshot.declarations.length}/{snapshot.contests.filter((c) => c.is_enabled).length}
                 </div>
               </div>
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {primaryActions.map((action) => {
-                const Icon = action.icon;
+            {/* Clean Task Cards */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {staffTasks.map((task) => {
+                const Icon = task.icon;
                 return (
                   <button
-                    key={action.id}
+                    key={task.id}
                     type="button"
-                    onClick={() => setSection(action.id)}
-                    className="group flex min-h-[164px] flex-col justify-between rounded-2xl border border-[#DCE6E1] bg-white p-6 text-left transition-colors hover:border-[#007A4D] hover:bg-[#F7FAF8]"
+                    onClick={() => setSection(task.id)}
+                    className="group flex items-start gap-3.5 rounded-[10px] border border-[#DEE7E2] bg-white p-4 text-left transition-colors hover:border-[#075B43]"
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F2F8F5] text-[#007A4D] transition-colors group-hover:bg-[#007A4D] group-hover:text-white">
-                        <Icon className="h-6 w-6" aria-hidden="true" />
-                      </div>
-                      {action.badge && action.badge > 0 ? (
-                        <span className="font-data rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-950">
-                          {action.badge} pending
-                        </span>
-                      ) : null}
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F6F8F7] text-[#075B43] transition-colors group-hover:bg-[#075B43] group-hover:text-white">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
                     </div>
-                    <div className="mt-5">
-                      <h2 className="text-lg font-semibold tracking-tight text-[#11211C]">
-                        {action.title}
-                      </h2>
-                      <p className="mt-1 text-sm leading-relaxed text-[#4C635B]">{action.description}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-[15px] font-semibold text-[#14251F]">{task.title}</h2>
+                        {task.badge && task.badge > 0 ? (
+                          <span className="font-data rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                            {task.badge}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 text-[13px] text-[#64766D]">{task.subtitle}</p>
                     </div>
                   </button>
                 );
@@ -494,237 +526,115 @@ export const ManagePortal: React.FC<ManagePortalProps> = ({
           </div>
         )}
 
-        {/* SECTION 1: OVERVIEW */}
-        {section === 'overview' && (
-          <div className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-[#11211C]">Overview</h1>
-              <p className="mt-1 text-sm text-[#4C635B]">
-                Live operational summary for the {environment === 'demo' ? 'Practice Mode simulation' : '2027 FCT Election Monitoring platform'}.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl border border-[#DCE6E1] bg-white p-5">
-                <div className="text-xs font-medium text-[#4C635B]">Current Phase</div>
-                <div className="mt-1.5 text-lg font-semibold text-[#11211C]">
-                  {MODE_LABELS[electionMode] ?? electionMode}
-                </div>
-                <div className="mt-1 text-xs text-[#4C635B]">
-                  {snapshot.election?.election_date
-                    ? `Scheduled: ${snapshot.election.election_date}`
-                    : 'Election date to be announced'}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-[#DCE6E1] bg-white p-5">
-                <div className="text-xs font-medium text-[#4C635B]">Councils Reported (Lead Contest)</div>
-                <div className="font-data mt-1.5 text-2xl font-bold text-[#007A4D]">
-                  {presidentialOverview
-                    ? `${presidentialOverview.reportedCouncilCount} / ${presidentialOverview.applicableCouncilCount}`
-                    : '0 / 6'}
-                </div>
-                <div className="mt-1 text-xs text-[#4C635B]">
-                  {presidentialOverview
-                    ? `${formatVoteNumber(presidentialOverview.totalValidVotes)} valid votes published`
-                    : 'No enabled contests'}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-[#DCE6E1] bg-white p-5">
-                <div className="text-xs font-medium text-[#4C635B]">Awaiting Review</div>
-                <div className="font-data mt-1.5 text-2xl font-bold text-[#11211C]">
-                  {pendingApprovalsCount}
-                </div>
-                <div className="mt-1 text-xs text-[#4C635B]">
-                  {isAdmin ? 'Pending submissions, corrections & conflicts' : 'Reviewed by administrators'}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-[#DCE6E1] bg-white p-5">
-                <div className="text-xs font-medium text-[#4C635B]">Official Declarations</div>
-                <div className="font-data mt-1.5 text-2xl font-bold text-[#11211C]">
-                  {snapshot.declarations.length} / {snapshot.contests.filter((c) => c.is_enabled).length}
-                </div>
-                <div className="mt-1 text-xs text-[#4C635B]">Enabled contests declared</div>
-              </div>
-            </div>
-
-            {/* Quick Practice Mode Switch — shown only when in Live Mode to avoid duplicating the top Practice bar */}
-            {canUsePracticeMode && environment !== 'demo' && (
-              <section className="rounded-2xl border border-[#DCE6E1] bg-[#FAFCFB] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#11211C]">
-                      <FlaskConical className="h-4 w-4 text-amber-700" aria-hidden="true" />
-                      <span>Practice Mode (Training &amp; Testing)</span>
-                    </div>
-                    <p className="mt-1 text-sm text-[#4C635B]">
-                      Test result entry, approvals, and exports safely with fictional data isolated from live records.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onSwitchEnvironment('demo')}
-                    className="min-h-[44px] rounded-xl border border-[#DCE6E1] bg-white px-4 text-sm font-medium text-[#11211C] hover:border-amber-400 hover:bg-amber-50"
-                  >
-                    Enter Practice Mode
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* Quick Jump Buttons */}
-            <div className="flex flex-wrap gap-3">
-              {canEnterResults && (
-                <button
-                  type="button"
-                  onClick={() => setSection('enter_results')}
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#007A4D] px-5 text-sm font-medium text-white hover:bg-[#064E3B]"
-                >
-                  <ClipboardEdit className="h-4 w-4" />
-                  <span>Enter Results</span>
-                </button>
-              )}
-              {canApproveResults && (
-                <button
-                  type="button"
-                  onClick={() => setSection('approve_results')}
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#DCE6E1] bg-white px-5 text-sm font-medium text-[#11211C] hover:border-[#007A4D]"
-                >
-                  <CheckCircle2 className="h-4 w-4 text-[#007A4D]" />
-                  <span>Approve Results ({pendingApprovalsCount})</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onOpenReports}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#DCE6E1] bg-white px-5 text-sm font-medium text-[#11211C] hover:border-[#007A4D]"
-              >
-                <Download className="h-4 w-4 text-[#007A4D]" />
-                <span>Export Reports</span>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenTvMode}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#DCE6E1] bg-white px-5 text-sm font-medium text-[#11211C] hover:border-[#007A4D]"
-              >
-                <Tv className="h-4 w-4 text-[#007A4D]" />
-                <span>Open TV Mode</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* SECTION 2: ENTER RESULTS */}
-        {section === 'enter_results' && canEnterResults && (
+        {/* TASK 1: SUBMIT RESULTS */}
+        {section === 'submit' && canEnterResults && (
           <ResultEntryWorkspace
             snapshot={snapshot}
             adminData={adminData}
             isOnline={isOnline}
+            initialView="submit"
             onDataMutated={onDataMutated}
           />
         )}
 
-        {/* SECTION 3: APPROVE RESULTS */}
-        {section === 'approve_results' && canApproveResults && adminData && (
-          <ApproveResultsView
+        {/* TASK 2: REPORT INCIDENT */}
+        {section === 'incident' && (
+          <IncidentReportPanel snapshot={snapshot} onDataMutated={onDataMutated} />
+        )}
+
+        {/* TASK 3: SUBMISSION HISTORY */}
+        {section === 'history' && (
+          <ResultEntryWorkspace
             snapshot={snapshot}
             adminData={adminData}
-            onRefresh={onRefresh}
+            isOnline={isOnline}
+            initialView="history"
+            onDataMutated={onDataMutated}
           />
         )}
 
-        {/* SECTION 4: VIEW RESULTS */}
-        {section === 'view_results' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2EAE5] pb-4">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setViewResultsTab('results')}
-                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-medium ${
-                    viewResultsTab === 'results'
-                      ? 'border-[#007A4D] bg-[#007A4D] text-white'
-                      : 'border-[#DCE6E1] bg-white text-[#2B423B] hover:bg-[#F7FAF8]'
-                  }`}
-                >
-                  <BarChart2 className="h-4 w-4" />
-                  <span>Published results</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewResultsTab('incidents')}
-                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-medium ${
-                    viewResultsTab === 'incidents'
-                      ? 'border-[#007A4D] bg-[#007A4D] text-white'
-                      : 'border-[#DCE6E1] bg-white text-[#2B423B] hover:bg-[#F7FAF8]'
-                  }`}
-                >
-                  <AlertCircle className="h-4 w-4" />
-                  <span>Report incident</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={onOpenReports}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#DCE6E1] bg-white px-4 text-sm font-medium text-[#11211C] hover:border-[#007A4D]"
-                >
-                  <Download className="h-4 w-4 text-[#007A4D]" />
-                  <span>Export reports</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenTvMode}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#DCE6E1] bg-white px-4 text-sm font-medium text-[#11211C] hover:border-[#007A4D]"
-                >
-                  <Tv className="h-4 w-4 text-[#007A4D]" />
-                  <span>TV mode</span>
-                </button>
-              </div>
+        {/* TASK 4: ADMINISTRATION (Admins & Super Admins Only) */}
+        {section === 'admin' && isAdmin && adminData && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-1.5 border-b border-[#DEE7E2] pb-3">
+              {(
+                [
+                  {
+                    id: 'exceptions' as const,
+                    label:
+                      pendingExceptionsCount > 0
+                        ? `Exceptions & Declarations (${pendingExceptionsCount})`
+                        : 'Exceptions & Declarations',
+                    icon: CheckCircle2,
+                  },
+                  { id: 'staff' as const, label: 'Staff & Assignments', icon: Users },
+                  { id: 'settings' as const, label: 'Election Settings', icon: Settings },
+                  { id: 'live_view' as const, label: 'Live View', icon: BarChart2 },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = adminTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setAdminTab(tab.id)}
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                      active
+                        ? 'border-[#075B43] bg-[#075B43] text-white'
+                        : 'border-[#DEE7E2] bg-white text-[#14251F] hover:border-[#075B43]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {viewResultsTab === 'results' ? (
+            {adminTab === 'exceptions' && (
+              <ApproveResultsView
+                snapshot={snapshot}
+                adminData={adminData}
+                onRefresh={onRefresh}
+              />
+            )}
+
+            {adminTab === 'staff' && (
+              <ManageStaffView
+                snapshot={snapshot}
+                adminData={adminData}
+                onRefresh={onRefresh}
+                onSwitchEnvironment={onSwitchEnvironment}
+              />
+            )}
+
+            {adminTab === 'settings' && (
+              <ManageSettingsView
+                snapshot={snapshot}
+                adminData={adminData}
+                onRefresh={onRefresh}
+                onSwitchEnvironment={onSwitchEnvironment}
+              />
+            )}
+
+            {adminTab === 'live_view' && (
               <PublicDashboard
                 snapshot={snapshot}
                 highlightedEventIds={highlightedEventIds}
                 cachedTimestamp={cachedTimestamp}
                 isOnline={isOnline}
               />
-            ) : (
-              <IncidentReportPanel snapshot={snapshot} onDataMutated={onDataMutated} />
             )}
           </div>
-        )}
-
-        {/* SECTION 5: MANAGE STAFF */}
-        {section === 'manage_staff' && canManageStaff && adminData && (
-          <ManageStaffView
-            snapshot={snapshot}
-            adminData={adminData}
-            onRefresh={onRefresh}
-            onSwitchEnvironment={onSwitchEnvironment}
-          />
-        )}
-
-        {/* SECTION 6: SETTINGS */}
-        {section === 'settings' && canManageSettings && adminData && (
-          <ManageSettingsView
-            snapshot={snapshot}
-            adminData={adminData}
-            onRefresh={onRefresh}
-            onSwitchEnvironment={onSwitchEnvironment}
-          />
         )}
       </main>
 
       <ConfirmDialog
         isOpen={confirmResetPractice}
-        title="Reset all Practice Mode data?"
-        description="This will erase all fictional practice submissions, declarations, and incidents in Practice Mode. Live 2027 election data will never be touched."
-        confirmLabel="Yes, Reset Practice Data"
+        title="Reset Practice Mode data?"
+        description="This removes all fictional practice results, declarations, and incidents in Practice Mode. Live election records are never affected."
+        confirmLabel="Reset Practice Data"
         tone="danger"
         busy={practiceBusy}
         onCancel={() => setConfirmResetPractice(false)}

@@ -1,4 +1,3 @@
-import { DEFAULT_ELECTION_START_ISO } from './appConfig';
 import type {
   AreaCouncil,
   Candidate,
@@ -569,15 +568,21 @@ export function deriveElectionMode(params: {
   election: Election | null;
   contests: ElectoralContest[];
   declarations: OfficialDeclaration[];
+  activeContest?: ElectoralContest | null;
   now?: Date;
 }): ElectionOperationalMode {
-  const { election, contests, declarations, now = new Date() } = params;
+  const { election, contests, declarations, activeContest = null, now = new Date() } = params;
   if (!election) return 'pre_election';
 
   const enabledContests = contests.filter((c) => c.is_enabled);
   const activeDeclaredContestIds = new Set(
     declarations.filter((d) => d.is_active).map((d) => d.contest_id)
   );
+
+  // If evaluating a specific selected contest, transition to final once its declaration is active
+  if (activeContest && activeDeclaredContestIds.has(activeContest.id)) {
+    return 'final';
+  }
 
   const allEnabledDeclared =
     enabledContests.length > 0 &&
@@ -591,7 +596,15 @@ export function deriveElectionMode(params: {
     return election.mode_override;
   }
 
-  // Schedule-based auto switch (Nigerian Time, WAT UTC+1)
+  // Contest-specific schedule takes priority if configured
+  if (activeContest?.election_date) {
+    const contestPollsOpenWat = new Date(`${activeContest.election_date}T08:00:00+01:00`);
+    if (!Number.isNaN(contestPollsOpenWat.getTime())) {
+      return now >= contestPollsOpenWat ? 'live' : 'pre_election';
+    }
+  }
+
+  // Election-level schedule (WAT, UTC+1)
   if (election.live_start_at) {
     return now >= new Date(election.live_start_at) ? 'live' : 'pre_election';
   }
@@ -600,5 +613,5 @@ export function deriveElectionMode(params: {
     return now >= pollsOpenWat ? 'live' : 'pre_election';
   }
 
-  return now >= new Date(DEFAULT_ELECTION_START_ISO) ? 'live' : 'pre_election';
+  return 'pre_election';
 }

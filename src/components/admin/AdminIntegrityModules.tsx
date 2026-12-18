@@ -9,7 +9,6 @@ import {
   LockOpen,
   ShieldCheck,
   Trash2,
-  UserCog,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -249,11 +248,10 @@ export const AdminIntegrityModules: React.FC<IntegrityProps> = ({
   }
 
   if (moduleId === 'overview') {
-    const pendingStaff = adminData.staffProfiles.filter((u) => u.approval_status === 'pending').length;
     const inconsistent = adminData.submissions.filter((s) => s.status === 'flagged_inconsistent').length;
     const pendingCorrections = adminData.corrections.filter((c) => c.status === 'pending').length;
     const openConflicts = adminData.conflicts.filter((c) => c.status === 'open').length;
-    const totalAttention = pendingStaff + inconsistent + pendingCorrections + openConflicts;
+    const totalAttention = inconsistent + pendingCorrections + openConflicts;
     const declaredContests = new Set(snapshot.declarations.filter((d) => d.is_active).map((d) => d.contest_id)).size;
     const enabledContests = snapshot.contests.filter((c) => c.is_enabled).length;
 
@@ -278,13 +276,6 @@ export const AdminIntegrityModules: React.FC<IntegrityProps> = ({
         description: 'Submissions with mismatched vote totals',
         count: inconsistent,
         icon: FileWarning,
-      },
-      {
-        id: 'staff',
-        label: 'Staff Approvals',
-        description: 'New officer accounts waiting to be approved',
-        count: pendingStaff,
-        icon: UserCog,
       },
     ];
 

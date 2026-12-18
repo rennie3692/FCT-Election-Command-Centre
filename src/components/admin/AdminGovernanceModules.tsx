@@ -39,7 +39,7 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
   onRefresh,
   onNotice,
 }) => {
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, profile } = useAuth();
   const env = snapshot.environment;
   const [busy, setBusy] = useState(false);
 
@@ -75,7 +75,6 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
     fullName: string;
     email: string;
     roleCode: UserRoleCode;
-    approvalStatus: 'pending' | 'approved' | 'rejected';
   } | null>(null);
   const [confirmResetDemo, setConfirmResetDemo] = useState(false);
 
@@ -98,7 +97,7 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6">
           <h2 className="text-lg font-bold text-[var(--text-primary)]">Staff Accounts</h2>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Approve new staff registrations, change roles, or deactivate accounts. Deactivating a staff member blocks access immediately.
+            Change staff roles or deactivate accounts. Deactivating a staff member blocks access immediately.
           </p>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -122,9 +121,7 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
                         {ROLE_LABELS[u.role_code] ?? u.role_code}
                       </td>
                       <td className="py-3 pr-3 text-xs">
-                        {u.approval_status === 'pending' ? (
-                          <span className="font-semibold text-amber-700 dark:text-amber-400">Pending Approval</span>
-                        ) : u.is_active ? (
+                        {u.is_active ? (
                           <span className="font-semibold text-[#008753] dark:text-[#34D399]">Active</span>
                         ) : (
                           <span className="font-semibold text-[var(--text-muted)]">Inactive</span>
@@ -135,27 +132,6 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
                           <span className="text-xs text-[var(--text-muted)]">Protected</span>
                         ) : (
                           <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                            {u.approval_status === 'pending' && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  void runAction(
-                                    () =>
-                                      manageStaffAccountRpc({
-                                        targetUserId: u.id,
-                                        roleCode: (u.requested_role_code as UserRoleCode) ?? 'data_entry_officer',
-                                        approvalStatus: 'approved',
-                                        isActive: true,
-                                      }),
-                                    `Approved ${u.full_name}.`
-                                  )
-                                }
-                                className="min-h-[38px] rounded-lg bg-[#008753] px-3 text-xs font-semibold text-white hover:bg-[#064E3B]"
-                              >
-                                Approve
-                              </button>
-                            )}
                             <select
                               aria-label={`Change role for ${u.email}`}
                               value={u.role_code}
@@ -166,7 +142,7 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
                                     manageStaffAccountRpc({
                                       targetUserId: u.id,
                                       roleCode: e.target.value as UserRoleCode,
-                                      approvalStatus: u.approval_status,
+                                      approvalStatus: 'approved',
                                       isActive: u.is_active,
                                     }),
                                   `Updated role for ${u.full_name}.`
@@ -174,7 +150,6 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
                               }
                               className="min-h-[38px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] px-2.5 text-xs text-[var(--text-primary)]"
                             >
-                              <option value="public_viewer">Public Viewer</option>
                               <option value="data_entry_officer">Data Entry Officer</option>
                               <option value="admin">Administrator</option>
                               {isSuperAdmin && <option value="super_admin">Super Administrator</option>}
@@ -189,7 +164,6 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
                                     fullName: u.full_name,
                                     email: u.email,
                                     roleCode: u.role_code,
-                                    approvalStatus: u.approval_status,
                                   });
                                 } else {
                                   void runAction(
@@ -197,7 +171,7 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
                                       manageStaffAccountRpc({
                                         targetUserId: u.id,
                                         roleCode: u.role_code,
-                                        approvalStatus: u.approval_status,
+                                        approvalStatus: 'approved',
                                         isActive: true,
                                       }),
                                     `Activated ${u.full_name}.`
@@ -244,7 +218,7 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
                 manageStaffAccountRpc({
                   targetUserId: target.id,
                   roleCode: target.roleCode,
-                  approvalStatus: target.approvalStatus,
+                  approvalStatus: 'approved',
                   isActive: false,
                 }),
               `Deactivated ${target.fullName}.`
@@ -260,7 +234,7 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
       <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6">
         <h2 className="text-lg font-bold text-[var(--text-primary)]">Officer Assignments</h2>
         <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Assign each Data Entry Officer to their Area Council. Officers only see and submit results for their assigned council.
+          Assign each Data Entry Officer to their Area Council ({env === 'demo' ? 'Practice Mode' : 'Live Election'}). Officers only see and submit results for their assigned council.
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-4">
           <select
@@ -306,6 +280,7 @@ export const AdminGovernanceModules: React.FC<GovProps> = ({
                     area_council_id: assignCouncilId,
                     assignment_type: assignType,
                     is_active: true,
+                    assigned_by: profile?.id ?? null,
                     updated_at: new Date().toISOString(),
                   },
                   { onConflict: 'environment,user_id,area_council_id' }

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckSquare,
-  Info,
   KeyRound,
   Lock,
   UserCheck,
@@ -49,6 +48,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [serviceRoleReady, setServiceRoleReady] = useState<boolean | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
 
   // Add Staff form
   const [fullName, setFullName] = useState('');
@@ -67,7 +67,6 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
     fullName: string;
     email: string;
     roleCode: UserRoleCode;
-    approvalStatus: 'pending' | 'approved' | 'rejected';
   } | null>(null);
 
   useEffect(() => {
@@ -102,19 +101,21 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
         areaCouncilId: roleCode === 'data_entry_officer' && areaCouncilId ? areaCouncilId : null,
         environment: snapshot.environment,
       });
+      const createdName = fullName.trim();
       setFullName('');
       setEmail('');
       setPassword('');
       setAreaCouncilId('');
+      setShowAddForm(false);
       await onRefresh();
       setNotice({
         type: 'success',
-        text: `Staff account created for ${fullName.trim()}. They can sign in right away using /manage.`,
+        text: `Staff account created for ${createdName}.`,
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: formatUserFriendlyError(err, 'Could not create staff account. Please verify the details and try again.'),
+        text: formatUserFriendlyError(err, 'Could not create staff account. Please check the details and try again.'),
       });
     } finally {
       setBusy(false);
@@ -166,7 +167,21 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
     }
   };
 
-  const pendingCount = adminData.staffProfiles.filter((u) => u.approval_status === 'pending').length;
+  const getAssignedCouncilNames = (userId: string): string[] => {
+    const activeAssignments = adminData.officerAssignments.filter(
+      (a) => a.user_id === userId && a.environment === snapshot.environment && a.is_active
+    );
+    return activeAssignments.map(
+      (a) => snapshot.areaCouncils.find((c) => c.id === a.area_council_id)?.short_name ?? a.area_council_id
+    );
+  };
+
+  const unassignedOfficerCount = adminData.staffProfiles.filter(
+    (u) =>
+      u.is_active &&
+      u.role_code === 'data_entry_officer' &&
+      getAssignedCouncilNames(u.id).length === 0
+  ).length;
 
   const tabs: Array<{
     id: StaffTab;
@@ -174,63 +189,74 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }> = [
-    { id: 'accounts', label: 'Staff accounts', icon: UserCog, badge: pendingCount },
-    { id: 'assignments', label: 'Area Council assignments', icon: CheckSquare },
+    { id: 'accounts', label: 'Staff accounts', icon: UserCog },
+    {
+      id: 'assignments',
+      label: 'Area Council assignments',
+      icon: CheckSquare,
+      badge: unassignedOfficerCount > 0 ? unassignedOfficerCount : undefined,
+    },
     { id: 'backups', label: 'Backup officers', icon: UserCheck },
     { id: 'permissions', label: 'Permissions', icon: KeyRound },
   ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[#11211C]">Manage Staff</h1>
-        <p className="mt-1 text-sm leading-relaxed text-[#4C635B]">
-          Create staff accounts, assign Data Entry Officers to Area Councils, reset passwords, and manage permissions without leaving the app.
-        </p>
-      </div>
+    <div className="space-y-4">
+      {/* Compact 4-tab switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DEE7E2] pb-3">
+        <div className="flex flex-wrap gap-1.5">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setNotice(null);
+                  setActiveTab(tab.id);
+                }}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                  active
+                    ? 'border-[#075B43] bg-[#075B43] text-white'
+                    : 'border-[#DEE7E2] bg-white text-[#14251F] hover:border-[#075B43]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{tab.label}</span>
+                {tab.badge ? (
+                  <span
+                    className={`font-data rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                      active ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Simple 4-tab switcher */}
-      <div className="flex flex-wrap gap-2 border-b border-[#E2EAE5] pb-4">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setNotice(null);
-                setActiveTab(tab.id);
-              }}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
-                active
-                  ? 'border-[#007A4D] bg-[#007A4D] text-white'
-                  : 'border-[#DCE6E1] bg-white text-[#2B423B] hover:border-[#007A4D]/50 hover:bg-[#F7FAF8]'
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span>{tab.label}</span>
-              {tab.badge && tab.badge > 0 ? (
-                <span
-                  className={`font-data rounded-md px-1.5 py-0.5 text-xs font-semibold ${
-                    active ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
+        {activeTab === 'accounts' && serviceRoleReady !== false && (
+          <button
+            type="button"
+            onClick={() => setShowAddForm((prev) => !prev)}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#075B43] px-3.5 text-[13px] font-medium text-white hover:bg-[#054533] whitespace-nowrap"
+          >
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            <span>{showAddForm ? 'Close form' : 'Add staff'}</span>
+          </button>
+        )}
       </div>
 
       {notice && (
         <div
           role="status"
-          className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
+          className={`flex items-start justify-between gap-3 rounded-[10px] border px-3.5 py-2.5 text-[13px] font-medium ${
             notice.type === 'error'
-              ? 'border-red-200 bg-red-50 text-red-900'
-              : 'border-[#007A4D]/30 bg-[#F4FAF6] text-[#064E3B]'
+              ? 'border-[#DC2626]/30 bg-red-50 text-[#DC2626]'
+              : 'border-[#16845B]/30 bg-white text-[#075B43]'
           }`}
         >
           <span>{notice.text}</span>
@@ -238,7 +264,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Dismiss notice"
-            className="shrink-0 rounded-lg p-1 opacity-75 hover:opacity-100"
+            className="shrink-0 rounded p-0.5 opacity-75 hover:opacity-100"
           >
             <X className="h-4 w-4" />
           </button>
@@ -246,191 +272,198 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
       )}
 
       {activeTab === 'accounts' ? (
-        <div className="space-y-6">
-          {/* Add New Staff Member Card */}
-          <section className="rounded-2xl border border-[#DCE6E1] bg-white p-6">
-            <div className="flex items-center gap-2.5">
-              <UserPlus className="h-5 w-5 text-[#007A4D]" aria-hidden="true" />
-              <h2 className="text-lg font-semibold text-[#11211C]">Add New Staff Member</h2>
-            </div>
-            <p className="mt-1 text-sm text-[#4C635B]">
-              Accounts created here are immediately active and ready to sign in through the Staff Access button.
-            </p>
-
-            {serviceRoleReady === false && (
-              <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                <span>
-                  Automatic staff account creation and password resets require the server administration key to be enabled by your system administrator. Approving accounts, changing roles, and deactivating staff already work below.
-                </span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateStaff} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <label htmlFor="new-staff-name" className="block text-sm font-medium text-[#11211C]">
-                  Full name
-                </label>
-                <input
-                  id="new-staff-name"
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Chinedu Okafor"
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#C2D4CB] bg-white px-3.5 text-sm text-[#11211C]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="new-staff-email" className="block text-sm font-medium text-[#11211C]">
-                  Email address
-                </label>
-                <input
-                  id="new-staff-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="officer@example.org"
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#C2D4CB] bg-white px-3.5 text-sm text-[#11211C]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="new-staff-password" className="block text-sm font-medium text-[#11211C]">
-                  Temporary password (min 8 chars)
-                </label>
-                <input
-                  id="new-staff-password"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter temporary password"
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#C2D4CB] bg-white px-3.5 text-sm text-[#11211C]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="new-staff-role" className="block text-sm font-medium text-[#11211C]">
-                  Role
-                </label>
-                <select
-                  id="new-staff-role"
-                  value={roleCode}
-                  onChange={(e) =>
-                    setRoleCode(e.target.value as 'data_entry_officer' | 'admin' | 'super_admin')
-                  }
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#C2D4CB] bg-white px-3.5 text-sm text-[#11211C]"
-                >
-                  <option value="data_entry_officer">Data Entry Officer</option>
-                  <option value="admin">Administrator</option>
-                  {isSuperAdmin && <option value="super_admin">Super Administrator</option>}
-                </select>
-              </div>
-
-              {roleCode === 'data_entry_officer' && (
-                <div>
-                  <label htmlFor="new-staff-council" className="block text-sm font-medium text-[#11211C]">
-                    Assign Area Council (optional)
-                  </label>
-                  <select
-                    id="new-staff-council"
-                    value={areaCouncilId}
-                    onChange={(e) => setAreaCouncilId(e.target.value)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#C2D4CB] bg-white px-3.5 text-sm text-[#11211C]"
-                  >
-                    <option value="">Assign later</option>
-                    {snapshot.areaCouncils.map((ac) => (
-                      <option key={ac.id} value={ac.id}>
-                        {ac.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="flex items-end">
+        <div className="space-y-4">
+          {/* Optional direct Add Staff form */}
+          {showAddForm && (
+            <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[15px] font-semibold text-[#14251F]">Add staff account</h2>
                 <button
-                  type="submit"
-                  disabled={busy || serviceRoleReady === false}
-                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#007A4D] px-5 text-sm font-medium text-white transition-colors hover:bg-[#064E3B] disabled:opacity-50"
+                  type="button"
+                  onClick={() => setShowAddForm(false)}
+                  aria-label="Close form"
+                  className="rounded p-1 text-[#64766D] hover:bg-[#F6F8F7]"
                 >
-                  <UserPlus className="h-4 w-4" />
-                  <span>{busy ? 'Creating...' : 'Create Staff Account'}</span>
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            </form>
-          </section>
 
-          {/* Existing Staff Directory */}
-          <section className="rounded-2xl border border-[#DCE6E1] bg-white p-6">
-            <h2 className="text-lg font-semibold text-[#11211C]">
-              Staff Directory ({adminData.staffProfiles.length})
-            </h2>
-            <p className="mt-1 text-sm text-[#4C635B]">
-              Change staff roles, reset passwords, or deactivate an account immediately if a device is lost or an officer is reassigned.
-            </p>
+              <form onSubmit={handleCreateStaff} className="mt-3.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label htmlFor="new-staff-name" className="block text-[12px] font-medium text-[#14251F]">
+                    Full name
+                  </label>
+                  <input
+                    id="new-staff-name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Chinedu Okafor"
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                  />
+                </div>
 
-            <div className="mt-5 overflow-x-auto">
-              <table className="w-full text-left text-sm">
+                <div>
+                  <label htmlFor="new-staff-email" className="block text-[12px] font-medium text-[#14251F]">
+                    Email address
+                  </label>
+                  <input
+                    id="new-staff-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="officer@example.org"
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="new-staff-password" className="block text-[12px] font-medium text-[#14251F]">
+                    Temporary password
+                  </label>
+                  <input
+                    id="new-staff-password"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Min. 8 characters"
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="new-staff-role" className="block text-[12px] font-medium text-[#14251F]">
+                    Role
+                  </label>
+                  <select
+                    id="new-staff-role"
+                    value={roleCode}
+                    onChange={(e) =>
+                      setRoleCode(e.target.value as 'data_entry_officer' | 'admin' | 'super_admin')
+                    }
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                  >
+                    <option value="data_entry_officer">Data Entry Officer</option>
+                    <option value="admin">Administrator</option>
+                    {isSuperAdmin && <option value="super_admin">Super Administrator</option>}
+                  </select>
+                </div>
+
+                {roleCode === 'data_entry_officer' && (
+                  <div>
+                    <label htmlFor="new-staff-council" className="block text-[12px] font-medium text-[#14251F]">
+                      Area Council (optional)
+                    </label>
+                    <select
+                      id="new-staff-council"
+                      value={areaCouncilId}
+                      onChange={(e) => setAreaCouncilId(e.target.value)}
+                      className="mt-1 min-h-[40px] w-full rounded-lg border border-[#DEE7E2] bg-white px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
+                    >
+                      <option value="">Assign later</option>
+                      {snapshot.areaCouncils.map((ac) => (
+                        <option key={ac.id} value={ac.id}>
+                          {ac.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#075B43] px-4 text-[13px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
+                  >
+                    <span>{busy ? 'Creating...' : 'Create account'}</span>
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {/* Staff Directory */}
+          <section className="rounded-[10px] border border-[#DEE7E2] bg-white p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[15px] font-semibold text-[#14251F]">
+                Staff directory ({adminData.staffProfiles.length})
+              </h2>
+              {unassignedOfficerCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('assignments')}
+                  className="text-[12px] font-medium text-[#D97706] hover:underline"
+                >
+                  {unassignedOfficerCount} {unassignedOfficerCount === 1 ? 'officer' : 'officers'} awaiting Area Council assignment →
+                </button>
+              )}
+            </div>
+
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left text-[13px]">
                 <thead>
-                  <tr className="border-b border-[#E2EAE5] text-xs font-medium text-[#4C635B]">
-                    <th className="py-2.5 pr-3">Name</th>
-                    <th className="py-2.5 pr-3">Email</th>
-                    <th className="py-2.5 pr-3">Role</th>
-                    <th className="py-2.5 pr-3">Status</th>
-                    <th className="py-2.5 text-right">Actions</th>
+                  <tr className="border-b border-[#DEE7E2] text-[11px] font-semibold uppercase tracking-wide text-[#64766D]">
+                    <th className="py-2 pr-3">Name</th>
+                    <th className="py-2 pr-3">Email</th>
+                    <th className="py-2 pr-3">Role</th>
+                    <th className="py-2 pr-3">Area Council</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2EAE5]">
+                <tbody className="divide-y divide-[#DEE7E2]">
                   {adminData.staffProfiles.map((u) => {
                     const blockedForAdmin = !isSuperAdmin && u.role_code === 'super_admin';
+                    const assignedCouncils = getAssignedCouncilNames(u.id);
+                    const isOfficer = u.role_code === 'data_entry_officer';
+
                     return (
                       <tr key={u.id}>
-                        <td className="py-3 pr-3 font-medium text-[#11211C]">{u.full_name}</td>
-                        <td className="font-data py-3 pr-3 text-xs text-[#4C635B]">{u.email}</td>
-                        <td className="py-3 pr-3 text-xs text-[#2B423B]">
+                        <td className="py-2.5 pr-3 font-medium text-[#14251F] whitespace-nowrap">
+                          {u.full_name}
+                        </td>
+                        <td className="font-data py-2.5 pr-3 text-[12px] text-[#64766D] whitespace-nowrap">
+                          {u.email}
+                        </td>
+                        <td className="py-2.5 pr-3 text-[12px] text-[#14251F] whitespace-nowrap">
                           {ROLE_LABELS[u.role_code] ?? u.role_code}
                         </td>
-                        <td className="py-3 pr-3 text-xs">
-                          {u.approval_status === 'pending' ? (
-                            <span className="font-semibold text-amber-700">Pending approval</span>
-                          ) : u.is_active ? (
-                            <span className="font-semibold text-[#007A4D]">Active</span>
+                        <td className="py-2.5 pr-3 text-[12px] whitespace-nowrap">
+                          {u.role_code === 'admin' || u.role_code === 'super_admin' ? (
+                            <span className="text-[#64766D]">All councils</span>
+                          ) : isOfficer && assignedCouncils.length > 0 ? (
+                            <span className="font-medium text-[#14251F]">
+                              {assignedCouncils.join(', ')}
+                            </span>
+                          ) : isOfficer ? (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('assignments')}
+                              className="font-medium text-[#D97706] hover:underline"
+                            >
+                              Unassigned
+                            </button>
                           ) : (
-                            <span className="font-semibold text-[#4C635B]">Inactive</span>
+                            <span className="text-[#64766D]">—</span>
                           )}
                         </td>
-                        <td className="py-3 text-right">
-                          {blockedForAdmin ? (
-                            <span className="text-xs text-[#4C635B]">Protected</span>
+                        <td className="py-2.5 pr-3 text-[12px] whitespace-nowrap">
+                          {u.is_active ? (
+                            <span className="font-medium text-[#16845B]">Active</span>
                           ) : (
-                            <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                              {u.approval_status === 'pending' && (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void runAccountAction(
-                                      () =>
-                                        manageStaffAccountRpc({
-                                          targetUserId: u.id,
-                                          roleCode: (u.requested_role_code as UserRoleCode) ?? 'data_entry_officer',
-                                          approvalStatus: 'approved',
-                                          isActive: true,
-                                        }),
-                                      `Approved ${u.full_name}.`
-                                    )
-                                  }
-                                  className="min-h-[38px] rounded-lg bg-[#007A4D] px-3 text-xs font-medium text-white hover:bg-[#064E3B]"
-                                >
-                                  Approve
-                                </button>
-                              )}
-
+                            <span className="font-medium text-[#64766D]">Inactive</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 text-right whitespace-nowrap">
+                          {blockedForAdmin ? (
+                            <span className="text-[12px] text-[#64766D]">Protected</span>
+                          ) : (
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               <select
                                 aria-label={`Change role for ${u.email}`}
                                 value={u.role_code}
@@ -441,15 +474,14 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                                       manageStaffAccountRpc({
                                         targetUserId: u.id,
                                         roleCode: e.target.value as UserRoleCode,
-                                        approvalStatus: u.approval_status,
+                                        approvalStatus: 'approved',
                                         isActive: u.is_active,
                                       }),
                                     `Updated role for ${u.full_name}.`
                                   )
                                 }
-                                className="min-h-[38px] rounded-lg border border-[#C2D4CB] bg-white px-2.5 text-xs text-[#11211C]"
+                                className="min-h-[34px] rounded-lg border border-[#DEE7E2] bg-white px-2 text-[12px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
                               >
-                                <option value="public_viewer">Public Viewer</option>
                                 <option value="data_entry_officer">Data Entry Officer</option>
                                 <option value="admin">Administrator</option>
                                 {isSuperAdmin && <option value="super_admin">Super Administrator</option>}
@@ -463,10 +495,10 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                                     setResetTarget({ id: u.id, fullName: u.full_name, email: u.email });
                                     setNewPassword('');
                                   }}
-                                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#DCE6E1] px-2.5 text-xs font-medium text-[#2B423B] hover:border-[#007A4D] hover:text-[#007A4D]"
+                                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#DEE7E2] px-2 text-[12px] font-medium text-[#14251F] hover:border-[#075B43] hover:text-[#075B43]"
                                 >
-                                  <Lock className="h-3.5 w-3.5" />
-                                  <span>Reset password</span>
+                                  <Lock className="h-3 w-3" aria-hidden="true" />
+                                  <span>Password</span>
                                 </button>
                               )}
 
@@ -480,7 +512,6 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                                       fullName: u.full_name,
                                       email: u.email,
                                       roleCode: u.role_code,
-                                      approvalStatus: u.approval_status,
                                     });
                                   } else {
                                     void runAccountAction(
@@ -488,17 +519,17 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                                         manageStaffAccountRpc({
                                           targetUserId: u.id,
                                           roleCode: u.role_code,
-                                          approvalStatus: u.approval_status,
+                                          approvalStatus: 'approved',
                                           isActive: true,
                                         }),
                                       `Activated ${u.full_name}.`
                                     );
                                   }
                                 }}
-                                className={`min-h-[38px] rounded-lg border px-3 text-xs font-medium ${
+                                className={`min-h-[34px] rounded-lg border px-2.5 text-[12px] font-medium ${
                                   u.is_active
-                                    ? 'border-red-300 text-red-700 hover:bg-red-50'
-                                    : 'border-[#007A4D] text-[#007A4D] hover:bg-[#F4FAF6]'
+                                    ? 'border-[#DC2626]/35 text-[#DC2626] hover:bg-red-50'
+                                    : 'border-[#075B43] text-[#075B43] hover:bg-[#F6F8F7]'
                                 }`}
                               >
                                 {u.is_active ? 'Deactivate' : 'Activate'}
@@ -524,30 +555,30 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
             >
               <form
                 onSubmit={handleResetPassword}
-                className="w-full max-w-md rounded-2xl border border-[#DCE6E1] bg-white p-6 shadow-2xl space-y-4"
+                className="w-full max-w-md space-y-4 rounded-[12px] border border-[#DEE7E2] bg-white p-5 shadow-xl"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 id="reset-pwd-title" className="text-lg font-semibold text-[#11211C]">
-                      Reset Password
+                    <h3 id="reset-pwd-title" className="text-[16px] font-semibold text-[#14251F]">
+                      Reset password
                     </h3>
-                    <p className="mt-1 text-sm text-[#4C635B]">
-                      Set a new password for <strong>{resetTarget.fullName}</strong> ({resetTarget.email}).
+                    <p className="mt-0.5 text-[13px] text-[#64766D]">
+                      Set a new password for {resetTarget.fullName} ({resetTarget.email}).
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setResetTarget(null)}
-                    className="rounded-lg p-1 text-[#4C635B] hover:bg-[#F2F6F4]"
+                    className="rounded p-1 text-[#64766D] hover:bg-[#F6F8F7]"
                     aria-label="Close dialog"
                   >
-                    <X className="h-5 w-5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
 
                 <div>
-                  <label htmlFor="reset-new-pwd" className="block text-sm font-medium text-[#11211C]">
-                    New password (at least 8 characters)
+                  <label htmlFor="reset-new-pwd" className="block text-[13px] font-medium text-[#14251F]">
+                    New password (min. 8 characters)
                   </label>
                   <input
                     id="reset-new-pwd"
@@ -557,24 +588,24 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Enter new password"
-                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#C2D4CB] px-3.5 text-sm text-[#11211C]"
+                    className="mt-1 min-h-[42px] w-full rounded-lg border border-[#DEE7E2] px-3 text-[13px] text-[#14251F] focus:border-[#075B43] focus:outline-none"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2.5 pt-2">
+                <div className="flex justify-end gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setResetTarget(null)}
-                    className="min-h-[44px] rounded-xl border border-[#DCE6E1] px-4 text-sm font-medium text-[#2B423B]"
+                    className="min-h-[38px] rounded-lg border border-[#DEE7E2] px-3.5 text-[13px] font-medium text-[#14251F]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="min-h-[44px] rounded-xl bg-[#007A4D] px-5 text-sm font-medium text-white hover:bg-[#064E3B] disabled:opacity-50"
+                    className="min-h-[38px] rounded-lg bg-[#075B43] px-4 text-[13px] font-medium text-white hover:bg-[#054533] disabled:opacity-50"
                   >
-                    {busy ? 'Saving...' : 'Save New Password'}
+                    {busy ? 'Saving...' : 'Save password'}
                   </button>
                 </div>
               </form>
@@ -586,10 +617,10 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
             title="Deactivate staff account?"
             description={
               deactivateTarget
-                ? `${deactivateTarget.fullName} (${deactivateTarget.email}) will immediately lose access to submit results or use management tools. You can reactivate their account anytime.`
+                ? `${deactivateTarget.fullName} (${deactivateTarget.email}) will immediately lose access. You can reactivate their account anytime.`
                 : ''
             }
-            confirmLabel="Yes, Deactivate Account"
+            confirmLabel="Deactivate"
             tone="danger"
             busy={busy}
             onCancel={() => setDeactivateTarget(null)}
@@ -602,7 +633,7 @@ export const ManageStaffView: React.FC<ManageStaffViewProps> = ({
                   manageStaffAccountRpc({
                     targetUserId: target.id,
                     roleCode: target.roleCode,
-                    approvalStatus: target.approvalStatus,
+                    approvalStatus: 'approved',
                     isActive: false,
                   }),
                 `Deactivated ${target.fullName}.`

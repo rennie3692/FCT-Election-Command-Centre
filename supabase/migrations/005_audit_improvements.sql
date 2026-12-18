@@ -408,7 +408,7 @@ BEGIN
   END IF;
 
   -- Determine outcome:
-  -- Inconsistent -> Conflict -> Downward Correction -> Pending Approval (Officers) / Accepted (Admins)
+  -- Inconsistent -> Conflict -> Downward Correction -> Accepted (immediate publication for eligible cumulative submissions)
   IF NOT v_is_consistent THEN
     v_status := 'flagged_inconsistent';
   ELSIF v_current.id IS NOT NULL AND p_base_version <> v_current.current_version THEN
@@ -418,8 +418,6 @@ BEGIN
       RAISE EXCEPTION 'Downward cumulative correction detected: A mandatory correction reason is required.';
     END IF;
     v_status := 'pending_correction_approval';
-  ELSIF v_role = 'data_entry_officer' THEN
-    v_status := 'pending_approval';
   ELSE
     v_status := 'accepted';
   END IF;
@@ -1086,13 +1084,5 @@ BEGIN
     BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.result_submissions; EXCEPTION WHEN duplicate_object THEN NULL; END;
   END IF;
 END $$;
-
-UPDATE public.elections
-SET
-  election_date = DATE '2027-01-16',
-  live_start_at = TIMESTAMPTZ '2027-01-16 08:00:00+01',
-  updated_at = NOW()
-WHERE election_year = 2027
-  AND (election_date IS NULL OR live_start_at IS NULL);
 
 NOTIFY pgrst, 'reload schema';

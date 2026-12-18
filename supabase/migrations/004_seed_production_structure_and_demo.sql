@@ -92,8 +92,8 @@ BEGIN
       v_env,
       2027,
       CASE WHEN v_env = 'demo' THEN '[DEMO] 2027 FCT General Elections (Practice Environment)' ELSE '2027 FCT General Elections' END,
-      DATE '2027-01-16',
-      TIMESTAMPTZ '2027-01-16 08:00:00+01',
+      CASE WHEN v_env = 'demo' THEN DATE '2027-02-20' ELSE NULL END,
+      CASE WHEN v_env = 'demo' THEN TIMESTAMPTZ '2027-02-20 08:00:00+01' ELSE NULL END,
       CASE WHEN v_env = 'demo' THEN 'live' ELSE 'auto' END,
       TRUE
     )

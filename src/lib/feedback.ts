@@ -58,7 +58,7 @@ export function formatUserFriendlyError(err: unknown, fallback = 'Something went
     return 'You do not have permission to submit entries for this area council. Please contact an administrator.';
   }
   if (lower.includes('inactive or awaiting approval') || lower.includes('active approved staff account required')) {
-    return 'Your account is waiting for administrator approval before you can submit results.';
+    return 'Your account is inactive. Confirm your email address or contact an administrator.';
   }
   if (lower.includes('only a super administrator')) {
     return 'This action can only be completed by a Super Administrator.';

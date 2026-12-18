@@ -7,27 +7,30 @@
 
 @layer base {
   :root {
-    --ecc-primary: #007A4D;
-    --ecc-deep-green: #064E3B;
-    --ecc-bg: #FFFFFF;
-    --ecc-charcoal: #11211C;
-    --ecc-muted: #4C635B;
-    --ecc-sage: #E2EAE5;
+    --ecc-primary: #075B43;
+    --ecc-deep-green: #054432;
+    --ecc-bg: #F6F8F7;
+    --ecc-charcoal: #14251F;
+    --ecc-muted: #64766D;
+    --ecc-sage: #DEE7E2;
     --ecc-surface: #FFFFFF;
-    --ecc-border: #E2EAE5;
-    --surface-page: #FFFFFF;
+    --ecc-border: #DEE7E2;
+    --ecc-success: #16845B;
+    --ecc-warning: #D97706;
+    --ecc-error: #DC2626;
+    --surface-page: #F6F8F7;
     --surface-card: #FFFFFF;
-    --surface-muted: #F7FAF8;
-    --border-subtle: #E2EAE5;
-    --border-strong: #C2D4CB;
-    --text-primary: #11211C;
-    --text-secondary: #2B423B;
-    --text-muted: #4C635B;
+    --surface-muted: #EFF3F1;
+    --border-subtle: #DEE7E2;
+    --border-strong: #C5D3CC;
+    --text-primary: #14251F;
+    --text-secondary: #344941;
+    --text-muted: #64766D;
   }
 
   .dark {
-    --ecc-primary: #10B981;
-    --ecc-deep-green: #065F46;
+    --ecc-primary: #16845B;
+    --ecc-deep-green: #075B43;
     --ecc-bg: #0B1411;
     --ecc-charcoal: #F0F5F2;
     --ecc-muted: #9CB2A8;
@@ -46,6 +49,7 @@
 
   html {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
@@ -55,8 +59,9 @@
 
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
     font-weight: 400;
-    line-height: 1.6;
+    line-height: 1.5;
     background-color: var(--ecc-bg);
     color: var(--ecc-charcoal);
     overflow-x: hidden;
@@ -69,7 +74,6 @@
     line-height: 1.25;
   }
 
-  /* High-contrast accessible focus rings */
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
@@ -84,13 +88,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Keep figures in Inter with tabular numeral alignment */
 .font-data {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
-/* Safe-area spacing for smartphone bottom navigation */
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
@@ -112,7 +114,7 @@
   }
   body {
     background: #ffffff !important;
-    color: #111827 !important;
+    color: #14251F !important;
   }
   .print-break-inside-avoid {
     break-inside: avoid;

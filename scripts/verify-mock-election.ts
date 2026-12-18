@@ -8,6 +8,8 @@ import path from 'node:path';
 import {
   DEFAULT_INACTIVITY_TIMEOUT_MINUTES,
   DEFAULT_STAFF_ENVIRONMENT,
+  isLocalhostOrigin,
+  sanitizeHttpOrigin,
 } from '../src/lib/appConfig';
 import {
   calculateContestAggregate,
@@ -284,8 +286,8 @@ async function main() {
   });
 
   await runTest('5. Nigerian Time (WAT, UTC+1) Countdown & Automatic Phase Transitions', () => {
-    const iso = buildWatIsoTimestamp('2027-01-16', '08:00');
-    assert.equal(iso, '2027-01-16T08:00:00+01:00');
+    const iso = buildWatIsoTimestamp('2027-02-20', '08:00');
+    assert.equal(iso, '2027-02-20T08:00:00+01:00');
 
     const baseElection: Election = {
       id: 'el-2027',
@@ -298,31 +300,59 @@ async function main() {
       is_enabled: true,
     };
 
-    // Default confirmed schedule (16 Jan 2027 08:00 WAT) -> pre_election before polls open
+    const unscheduledContest: ElectoralContest = {
+      ...presContest,
+      election_date: null,
+    };
+
+    // Unconfigured election & contest date -> must stay pre_election (never invent a date)
     assert.equal(
-      deriveElectionMode({ election: baseElection, contests: [presContest], declarations: [], now: new Date('2027-01-16T06:59:59Z') }),
+      deriveElectionMode({
+        election: baseElection,
+        contests: [unscheduledContest],
+        declarations: [],
+        activeContest: unscheduledContest,
+        now: new Date('2027-06-01T12:00:00Z'),
+      }),
       'pre_election'
     );
-    // Exactly 16 Jan 2027 08:00 WAT (07:00:00 UTC) -> automatically transitions to live
+
+    // Contest-specific date override (2027-02-20 08:00 WAT)
     assert.equal(
-      deriveElectionMode({ election: baseElection, contests: [presContest], declarations: [], now: new Date('2027-01-16T07:00:00Z') }),
+      deriveElectionMode({
+        election: baseElection,
+        contests: [presContest],
+        declarations: [],
+        activeContest: presContest,
+        now: new Date('2027-02-20T06:59:59Z'),
+      }),
+      'pre_election'
+    );
+    assert.equal(
+      deriveElectionMode({
+        election: baseElection,
+        contests: [presContest],
+        declarations: [],
+        activeContest: presContest,
+        now: new Date('2027-02-20T07:00:00Z'),
+      }),
       'live'
     );
 
-    const scheduled: Election = { ...baseElection, election_date: '2027-01-16', live_start_at: iso };
+    const scheduled: Election = { ...baseElection, election_date: '2027-02-20', live_start_at: iso };
     const extracted = extractWatDateAndTime(scheduled);
-    assert.equal(extracted.date, '2027-01-16');
+    assert.equal(extracted.date, '2027-02-20');
     assert.equal(extracted.time, '08:00');
 
     // 1 second before 08:00 WAT (06:59:59 UTC) -> pre_election
     assert.equal(
-      deriveElectionMode({ election: scheduled, contests: [presContest], declarations: [], now: new Date('2027-01-16T06:59:59Z') }),
+      deriveElectionMode({ election: scheduled, contests: [presContest], declarations: [], now: new Date('2027-02-20T06:59:59Z') }),
       'pre_election'
     );
 
     // Exactly 08:00 WAT (07:00:00 UTC) -> automatically transitions to live
     assert.equal(
-      deriveElectionMode({ election: scheduled, contests: [presContest], declarations: [], now: new Date('2027-01-16T07:00:00Z') }),
+      deriveElectionMode({ election: scheduled, contests: [presContest], declarations: [], now: new Date('2027-02-20T07:00:00Z') }),
       'live'
     );
 
@@ -506,6 +536,61 @@ async function main() {
       body: JSON.stringify({ targetUserId: '00000000-0000-0000-0000-000000000000', newPassword: 'NewPassword123' }),
     });
     assert.ok(unauthReset.status === 401 || unauthReset.status === 503, `Expected 401/503, got ${unauthReset.status}`);
+  });
+
+  await runTest('9. Simplified Self-Registration, Auto-Activation SQL, Redirect URL & Auth Safeguards', () => {
+    const migrationPath = path.resolve(process.cwd(), 'supabase/migrations/006_simplified_self_registration.sql');
+    assert.ok(fs.existsSync(migrationPath), '006_simplified_self_registration.sql must exist');
+    const sql = fs.readFileSync(migrationPath, 'utf8');
+
+    // SQL trigger, default role, deactivation guard & RPC requirements
+    assert.ok(sql.includes("ALTER COLUMN role_code SET DEFAULT 'data_entry_officer'"));
+    assert.ok(sql.includes('trg_user_profiles_deactivation_stamp'));
+    assert.ok(sql.includes('CREATE OR REPLACE FUNCTION public.handle_new_auth_user()'));
+    assert.ok(sql.includes('CREATE OR REPLACE FUNCTION public.handle_auth_user_email_confirmed()'));
+    assert.ok(sql.includes('AFTER UPDATE OF email_confirmed_at ON auth.users'));
+    assert.ok(sql.includes('CREATE OR REPLACE FUNCTION public.sync_confirmed_profile()'));
+    assert.ok(sql.includes("'data_entry_officer'"));
+    assert.ok(sql.includes("WHEN public.user_profiles.role_code IN ('super_admin', 'admin')"));
+    assert.ok(sql.includes('deactivated_at IS NULL'));
+    assert.ok(sql.includes('REVOKE ALL ON FUNCTION public.sync_confirmed_profile() FROM PUBLIC, anon'));
+    assert.ok(sql.includes("NOTIFY pgrst, 'reload schema'"));
+
+    // Published redirect URL sanitization & localhost detection
+    assert.equal(isLocalhostOrigin('http://localhost:3000'), true);
+    assert.equal(isLocalhostOrigin('http://127.0.0.1:3000'), true);
+    assert.equal(isLocalhostOrigin('https://fct-ecc.example.org'), false);
+    assert.equal(sanitizeHttpOrigin('https://fct-ecc.example.org/manage?x=1'), 'https://fct-ecc.example.org');
+    assert.equal(sanitizeHttpOrigin('javascript:alert(1)'), '');
+    assert.equal(sanitizeHttpOrigin('data:text/html,hi'), '');
+
+    // Supabase client must hydrate email confirmation & recovery URLs
+    const sbClientCode = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/supabase.ts'), 'utf8');
+    assert.ok(sbClientCode.includes('detectSessionInUrl: true'), 'detectSessionInUrl must be enabled');
+
+    // App.tsx must preserve query params (?code= / ?token_hash=) and hash when routing callbacks to /manage
+    const appCode = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+    assert.ok(appCode.includes("params.has('code')"), 'App.tsx must detect PKCE ?code= callbacks');
+    assert.ok(appCode.includes('`/manage${search}${hash}`'), 'App.tsx must preserve search + hash on callback redirect');
+
+    // Registration UI must support Create account, Forgot password, and never allow public admin signup
+    const signInCode = fs.readFileSync(path.resolve(process.cwd(), 'src/components/manage/ManageSignIn.tsx'), 'utf8');
+    assert.ok(signInCode.includes('Create account'), 'Create account option must exist on Staff Sign In');
+    assert.ok(signInCode.includes('Forgot password'), 'Forgot password option must exist on Staff Sign In');
+    assert.ok(!signInCode.includes('requested_role'), 'No requested role selection allowed in registration UI');
+    assert.ok(!signInCode.includes('Pending approval'), 'No manual pending approval screen allowed');
+
+    // AuthContext signUp must use published redirect resolver and never pass client-side role elevation
+    const authCtxCode = fs.readFileSync(path.resolve(process.cwd(), 'src/context/AuthContext.tsx'), 'utf8');
+    assert.ok(authCtxCode.includes('resolveManagePortalUrl'), 'AuthContext must resolve published app redirect URL');
+    assert.ok(authCtxCode.includes('sync_confirmed_profile'), 'AuthContext must call sync_confirmed_profile safety net');
+    assert.ok(authCtxCode.includes('PASSWORD_RECOVERY'), 'AuthContext must handle PASSWORD_RECOVERY events');
+    assert.ok(!authCtxCode.includes('requested_role'), 'AuthContext must not pass requested_role metadata');
+
+    // ManageStaffView must not contain manual staff approval buttons or screens
+    const staffViewCode = fs.readFileSync(path.resolve(process.cwd(), 'src/components/manage/ManageStaffView.tsx'), 'utf8');
+    assert.ok(!staffViewCode.includes('Pending approval'), 'ManageStaffView must not show Pending approval');
+    assert.ok(!staffViewCode.includes('requested_role_code'), 'ManageStaffView must not reference requested_role_code');
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
